@@ -1,41 +1,45 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>LexiRead — کتاب‌خوان و دیکشنری آفلاین</title>
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap');
-
-    :root {
+    :root, html[data-theme="light"] {
       --bg-app: #f8fafc;
       --bg-surface: #ffffff;
       --bg-elevated: #f1f5f9;
       --text-primary: #0f172a;
       --text-secondary: #475569;
-      --border-color: #e2e8f0;
+      --border-color: #cbd5e1;
       --accent: #4f46e5;
       --accent-soft: #eef2ff;
       --reader-bg: #ffffff;
       --reader-text: #1e293b;
+      color-scheme: light;
     }
 
     html[data-theme="dark"] {
-      --bg-app: #0b1120;
+      --bg-app: #090d16;
       --bg-surface: #111827;
       --bg-elevated: #1e293b;
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --border-color: #1f2937;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --border-color: #334155;
       --accent: #818cf8;
-      --accent-soft: rgba(99, 102, 241, 0.15);
+      --accent-soft: rgba(129, 140, 248, 0.18);
       --reader-bg: #0f172a;
-      --reader-text: #e2e8f0;
+      --reader-text: #f1f5f9;
+      color-scheme: dark;
     }
 
     html[data-theme="sepia"] {
@@ -44,17 +48,18 @@
       --bg-elevated: #ede2c8;
       --text-primary: #3b2f23;
       --text-secondary: #6e5b47;
-      --border-color: #dfd1b4;
+      --border-color: #d6c5a3;
       --accent: #b45309;
-      --accent-soft: rgba(180, 83, 9, 0.12);
+      --accent-soft: rgba(180, 83, 9, 0.14);
       --reader-bg: #fbf5e6;
       --reader-text: #2f2419;
+      color-scheme: light;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      font-family: 'Vazirmatn', 'Inter', system-ui, sans-serif;
+      font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
       background-color: var(--bg-app);
       color: var(--text-primary);
       margin: 0;
@@ -63,11 +68,20 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    input, select, textarea, button {
+      color: var(--text-primary);
+      font-family: inherit;
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.75;
     }
 
     .reader-ltr {
-      font-family: 'Inter', Georgia, serif;
+      font-family: Georgia, 'Times New Roman', system-ui, serif;
       direction: ltr;
       text-align: left;
     }
@@ -76,11 +90,7 @@
       cursor: pointer;
       border-radius: 3px;
       padding: 0 1px;
-      transition: background-color 0.12s ease;
-    }
-
-    .word-token:hover {
-      background-color: rgba(99, 102, 241, 0.18);
+      -webkit-tap-highlight-color: transparent;
     }
 
     .word-token.active-selected {
@@ -88,23 +98,68 @@
       outline-offset: 1px;
     }
 
-    /* PDF text layer styling */
+    /* Preserve HTML & EPUB styles cleanly while fitting mobile width */
+    .html-page-body {
+      max-width: 100%;
+      overflow-x: auto;
+      word-wrap: break-word;
+      color: var(--reader-text);
+    }
+
+    .html-page-body img, .html-page-body svg, .html-page-body video {
+      max-width: 100% !important;
+      height: auto !important;
+      border-radius: 8px;
+      margin: 8px auto;
+      display: block;
+    }
+
+    .html-page-body table {
+      max-width: 100%;
+      display: block;
+      overflow-x: auto;
+      border-collapse: collapse;
+    }
+
+    .html-page-body pre, .html-page-body code {
+      max-width: 100%;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    html[data-theme="dark"] .html-page-body,
+    html[data-theme="dark"] .html-page-body *:not(a):not(mark) {
+      color: var(--reader-text) !important;
+      background-color: transparent !important;
+    }
+
+    html[data-theme="dark"] .html-page-body a {
+      color: var(--accent) !important;
+    }
+
+    /* PDF page wrapper */
     .pdf-page-wrap {
       position: relative;
-      margin: 0 auto 16px auto;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      margin: 0 auto 14px auto;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
       background: #ffffff;
       overflow: hidden;
-      transition: transform 0.2s ease;
+    }
+
+    .pdf-page-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .pdf-text-layer {
       position: absolute;
       inset: 0;
       overflow: hidden;
-      opacity: 0.25;
+      opacity: 0.28;
       line-height: 1;
       user-select: text;
+      -webkit-user-select: text;
     }
 
     .pdf-text-layer span {
@@ -125,7 +180,7 @@
       overflow-x: auto !important;
       overflow-y: hidden !important;
       scroll-snap-type: x mandatory;
-      gap: 20px;
+      gap: 16px;
       align-items: flex-start;
     }
 
@@ -138,17 +193,13 @@
       flex-shrink: 0;
     }
   </style>
-  <meta name="theme-color" content="#4f46e5" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
 </head>
 <body>
 
   <!-- Top App Header -->
   <header class="flex items-center justify-between gap-2 px-3 py-2 border-b shrink-0" style="background: var(--bg-surface); border-color: var(--border-color);">
     <div class="flex items-center gap-2 min-w-0">
-      <button id="goLibraryBtn" title="صفحه کتابخانه و فایل‌های اخیر" class="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0 hover:opacity-90 transition" style="background: var(--accent);">
+      <button id="goLibraryBtn" title="صفحه کتابخانه و فایل‌های اخیر" class="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0 hover:opacity-90" style="background: var(--accent);">
         <i data-lucide="library" class="w-4 h-4"></i>
       </button>
       <div class="min-w-0">
@@ -161,43 +212,44 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-      <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 text-white transition hover:opacity-90" style="background: var(--accent);">
+      <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 text-white hover:opacity-90" style="background: var(--accent);">
         <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">باز کردن فایل</span>
         <input id="fileInput" type="file" accept=".txt,.md,.html,.htm,.pdf,.docx,.epub" class="hidden" />
       </label>
 
-      <button id="openAnkiHubBtn" title="مرور لغات به سبک Anki" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+      <button id="openAnkiHubBtn" title="مرور لغات به سبک Anki" class="px-2 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border" style="border-color: var(--border-color); background: var(--bg-elevated);">
         <i data-lucide="brain" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
         <span class="hidden md:inline">مرور Anki</span>
       </button>
 
-      <button id="toggleHighlightAllBtn" title="روشن/خاموش کردن همه هایلایت‌ها" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--accent-soft); color: var(--accent);">
+      <button id="toggleHighlightAllBtn" title="روشن/خاموش کردن همه هایلایت‌ها" class="px-2 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border" style="border-color: var(--border-color); background: var(--accent-soft); color: var(--accent);">
         <i data-lucide="highlighter" class="w-3.5 h-3.5"></i>
         <span class="hidden lg:inline">هایلایت: روشن</span>
       </button>
 
-      <button id="openWordListBtn" title="لیست کلمات فایل" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+      <button id="openWordListBtn" title="لیست کلمات فایل" class="px-2 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border" style="border-color: var(--border-color); background: var(--bg-elevated);">
         <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
         <span id="wordCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] text-white" style="background: var(--accent);">0</span>
       </button>
 
-      <button id="openDictManagerBtn" title="مدیریت دیکشنری و بکاپ" class="p-1.5 rounded-lg border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+      <button id="openDictManagerBtn" title="مدیریت دیکشنری و بکاپ" class="p-1.5 rounded-lg border" style="border-color: var(--border-color); background: var(--bg-elevated);">
         <i data-lucide="database" class="w-4 h-4"></i>
       </button>
 
-      <button id="themeToggleBtn" title="تغییر تم (روشن / سپیا / تاریک)" class="p-1.5 rounded-lg border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+      <button id="themeToggleBtn" title="تغییر تم (روشن / سپیا / تاریک)" class="px-2 py-1.5 rounded-lg border text-[11px] flex items-center gap-1" style="border-color: var(--border-color); background: var(--bg-elevated);">
         <i data-lucide="sun-moon" class="w-4 h-4"></i>
+        <span id="themeLabel" class="hidden sm:inline">روشن</span>
       </button>
     </div>
   </header>
 
   <!-- Fixed Non-Intrusive Top Dictionary Bar -->
-  <section id="dictBar" class="px-3 py-2 border-b shrink-0 transition-colors" style="background: var(--bg-elevated); border-color: var(--border-color);">
-    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[46px]">
+  <section id="dictBar" class="px-3 py-2 border-b shrink-0" style="background: var(--bg-elevated); border-color: var(--border-color);">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[44px]">
       <div id="dictBarEmpty" class="flex items-center justify-between w-full text-xs" style="color: var(--text-secondary);">
-        <span>روی هر کلمه کلیک کنید یا عبارتی را انتخاب کنید تا معنی آن سریع اینجا نمایش داده شود و به لیست فایل اضافه شود.</span>
-        <span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-surface);">آفلاین • حافظه داخلی</span>
+        <span>روی هر کلمه ضربه بزنید (یا عبارت را انتخاب کنید) تا معنی آن سریع اینجا نمایش داده شود.</span>
+        <span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-surface);">آفلاین • آنی</span>
       </div>
 
       <div id="dictBarContent" class="hidden w-full flex flex-col gap-1.5">
@@ -213,11 +265,9 @@
           </div>
           <div class="flex items-center gap-1.5">
             <button id="dictWordToggleHlBtn" class="text-[11px] px-2 py-1 rounded border flex items-center gap-1" style="background: var(--bg-surface); border-color: var(--border-color);">
-              <i data-lucide="highlighter" class="w-3 h-3"></i>
               <span>هایلایت فعال</span>
             </button>
             <button id="dictEditWordBtn" class="text-[11px] px-2 py-1 rounded border flex items-center gap-1" style="background: var(--bg-surface); border-color: var(--border-color);">
-              <i data-lucide="pencil" class="w-3 h-3"></i>
               <span>ویرایش / سختی</span>
             </button>
           </div>
@@ -233,25 +283,27 @@
       <button id="prevPageBtn" class="p-1 rounded border disabled:opacity-40" style="border-color: var(--border-color);" title="صفحه قبل">
         <i data-lucide="chevron-right" class="w-4 h-4"></i>
       </button>
-      <span id="pageIndicator" class="px-2 font-medium whitespace-nowrap">صفحه 1 از 1</span>
+      <span id="pageIndicator" class="px-1.5 font-medium whitespace-nowrap">صفحه 1 از 1</span>
       <button id="nextPageBtn" class="p-1 rounded border disabled:opacity-40" style="border-color: var(--border-color);" title="صفحه بعد">
         <i data-lucide="chevron-left" class="w-4 h-4"></i>
       </button>
-      <input id="pageSlider" type="range" min="1" max="1" value="1" class="w-20 sm:w-32 accent-indigo-600 cursor-pointer" title="اسلایدر صفحه" />
+      <input id="pageSlider" type="range" min="1" max="1" value="1" class="w-16 sm:w-32 accent-indigo-600 cursor-pointer" title="اسلایدر صفحه" />
     </div>
 
     <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="touchModeBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color); background: var(--bg-elevated);" title="تغییر حساسیت لمس کلمات">
+        <i data-lucide="hand" class="w-3.5 h-3.5"></i>
+        <span id="touchModeLabel">لمس: ضربه</span>
+      </button>
       <button id="bookmarkBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="بوک‌مارک این صفحه">
         <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">بوک‌مارک</span>
       </button>
       <button id="bookmarksListBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="مدیریت بوک‌مارک‌ها">
         <i data-lucide="book-marked" class="w-3.5 h-3.5"></i>
         <span id="bookmarkCountBadge">0</span>
       </button>
-      <button id="typographyBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="تنظیمات فونت و ظاهر متن">
+      <button id="typographyBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="تنظیمات ظاهر متن">
         <i data-lucide="type" class="w-3.5 h-3.5"></i>
-        <span class="hidden sm:inline">ظاهر متن</span>
       </button>
       <button id="orientationBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="حالت عمودی / افقی">
         <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
@@ -259,6 +311,9 @@
       </button>
       <button id="rotateBtn" class="p-1 rounded border" style="border-color: var(--border-color);" title="چرخش صفحه (۹۰ درجه)">
         <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+      </button>
+      <button id="fitWidthBtn" class="px-2 py-1 rounded border text-[11px]" style="border-color: var(--border-color);" title="جا شدن خودکار در عرض گوشی">
+        عرض صفحه
       </button>
       <div class="flex items-center border rounded overflow-hidden" style="border-color: var(--border-color);">
         <button id="zoomOutBtn" class="px-2 py-1 hover:opacity-75" title="کوچک‌نمایی">-</button>
@@ -271,25 +326,25 @@
   <!-- Main Workspace -->
   <div class="flex-1 flex overflow-hidden relative">
     <!-- Library & Reader Container -->
-    <main id="readerContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 transition-all" style="background: var(--reader-bg); color: var(--reader-text);">
+    <main id="readerContainer" class="flex-1 overflow-y-auto p-3 sm:p-6" style="background: var(--reader-bg); color: var(--reader-text);">
 
       <!-- Dedicated Recent Files / Library Page -->
-      <div id="libraryView" class="max-w-5xl mx-auto flex flex-col gap-6">
-        <div class="rounded-2xl p-5 border flex flex-col sm:flex-row items-center justify-between gap-4" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div id="libraryView" class="max-w-5xl mx-auto flex flex-col gap-5">
+        <div class="rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row items-center justify-between gap-4" style="background: var(--bg-surface); border-color: var(--border-color);">
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shrink-0 shadow" style="background: var(--accent);">
               <i data-lucide="book-open" class="w-6 h-6"></i>
             </div>
             <div>
               <h1 class="text-base sm:text-lg font-bold">کتابخانه و فایل‌های اخیر</h1>
-              <p class="text-xs mt-0.5" style="color: var(--text-secondary);">فایل‌های PDF، Word، EPUB، TXT، Markdown و HTML خود را باز کنید یا از نمونه‌های آماده شروع کنید.</p>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary);">فایل‌های PDF، Word، EPUB، TXT، Markdown و HTML با حفظ استایل، تصاویر و آخرین موقعیت مطالعه.</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-2 shrink-0">
-            <button id="loadSampleStoryBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-white shadow transition hover:opacity-90" style="background: var(--accent);">
+            <button id="loadSampleStoryBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-white shadow hover:opacity-90" style="background: var(--accent);">
               داستان نمونه
             </button>
-            <button id="loadSampleTechBtn" class="px-3 py-2 rounded-xl text-xs font-medium border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+            <button id="loadSampleTechBtn" class="px-3 py-2 rounded-xl text-xs font-medium border" style="border-color: var(--border-color); background: var(--bg-elevated);">
               مقاله علمی نمونه
             </button>
           </div>
@@ -303,7 +358,7 @@
             </h2>
             <span id="libraryCountLabel" class="text-xs" style="color: var(--text-secondary);">0 فایل</span>
           </div>
-          <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+          <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4"></div>
           <div id="libraryEmptyMsg" class="hidden text-center py-12 rounded-2xl border border-dashed text-xs" style="border-color: var(--border-color); color: var(--text-secondary);">
             هنوز فایلی باز نکرده‌اید. روی «باز کردن فایل» یا یکی از نمونه‌های بالا کلیک کنید.
           </div>
@@ -331,11 +386,11 @@
           <input id="searchSavedWordsInput" type="text" placeholder="جستجو در کلمات..." class="flex-1 px-2.5 py-1.5 rounded-lg text-xs border outline-none" style="background: var(--bg-surface); border-color: var(--border-color);" />
           <select id="filterDifficultySelect" class="px-2 py-1.5 rounded-lg text-xs border outline-none" style="background: var(--bg-surface); border-color: var(--border-color);">
             <option value="0">همه سختی‌ها</option>
-            <option value="1">سختی ۱ (خیلی آسان)</option>
-            <option value="2">سختی ۲ (آسان)</option>
-            <option value="3">سختی ۳ (متوسط)</option>
-            <option value="4">سختی ۴ (سخت)</option>
-            <option value="5">سختی ۵ (خیلی سخت)</option>
+            <option value="1">سختی ۱</option>
+            <option value="2">سختی ۲</option>
+            <option value="3">سختی ۳</option>
+            <option value="4">سختی ۴</option>
+            <option value="5">سختی ۵</option>
           </select>
         </div>
         <div class="flex gap-1.5">
@@ -358,6 +413,18 @@
         </button>
       </div>
     </aside>
+  </div>
+
+  <!-- Loading Overlay with Progress -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-2xl border p-5 flex flex-col items-center gap-3 text-center shadow-2xl" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="w-10 h-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin"></div>
+      <div id="loadingTitle" class="font-bold text-sm">در حال پردازش...</div>
+      <div id="loadingSub" class="text-xs" style="color: var(--text-secondary);">لطفاً چند لحظه صبر کنید</div>
+      <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--bg-elevated);">
+        <div id="loadingBar" class="h-full transition-all duration-150" style="width: 0%; background: var(--accent);"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Modal: Edit File Cover & Name -->
@@ -400,20 +467,20 @@
       <div class="flex flex-col gap-1">
         <label style="color: var(--text-secondary);">نوع فونت:</label>
         <select id="typoFontSelect" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);">
-          <option value="'Inter', system-ui, sans-serif">Inter (مدرن و خوانا)</option>
-          <option value="'Merriweather', Georgia, serif">Merriweather (کتابی / Serif)</option>
-          <option value="'Vazirmatn', 'Inter', sans-serif">Vazirmatn (مناسب متن فارسی و انگلیسی)</option>
-          <option value="'JetBrains Mono', monospace">JetBrains Mono (تک‌عرض / کد)</option>
+          <option value="system-ui, -apple-system, sans-serif">پیش‌فرض سیستم (فوق‌العاده سریع)</option>
+          <option value="Georgia, 'Times New Roman', serif">کتابی کلاسیک (Serif)</option>
+          <option value="Tahoma, Arial, sans-serif">Tahoma / خوانا برای فارسی</option>
+          <option value="'Courier New', monospace">تک‌عرض (Monospace)</option>
         </select>
       </div>
 
       <div class="flex flex-col gap-1">
         <div class="flex justify-between"><span>اندازه فونت</span><span id="typoSizeVal">16px</span></div>
-        <input id="typoSizeSlider" type="range" min="12" max="28" value="16" class="accent-indigo-600" />
+        <input id="typoSizeSlider" type="range" min="11" max="28" value="16" class="accent-indigo-600" />
       </div>
 
       <div class="flex flex-col gap-1">
-        <div class="flex justify-between"><span>فاصله خطوط (Line Height)</span><span id="typoLineVal">1.8</span></div>
+        <div class="flex justify-between"><span>فاصله خطوط</span><span id="typoLineVal">1.8</span></div>
         <input id="typoLineSlider" type="range" min="1.3" max="2.5" step="0.1" value="1.8" class="accent-indigo-600" />
       </div>
 
@@ -443,7 +510,7 @@
     </div>
   </div>
 
-  <!-- Modal: Bookmarks (Add/Edit/Delete) -->
+  <!-- Modal: Bookmarks -->
   <div id="bookmarksModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl border shadow-2xl p-4 flex flex-col gap-3 max-h-[85vh]" style="background: var(--bg-surface); border-color: var(--border-color);">
       <div class="flex items-center justify-between">
@@ -489,12 +556,12 @@
       <div class="p-4 overflow-y-auto flex flex-col gap-4 text-xs leading-relaxed">
         <div class="p-3 rounded-xl border" style="background: var(--bg-elevated); border-color: var(--border-color);">
           <div class="font-bold mb-1">آمار دیکشنری آفلاین فعلی:</div>
-          <div>تعداد کل مدخل‌های آماده در حافظه سریع (IndexedDB): <strong id="dictTotalCount">0</strong> لغت</div>
+          <div>تعداد کل مدخل‌های آماده در حافظه سریع: <strong id="dictTotalCount">0</strong> لغت</div>
         </div>
 
         <div class="p-3 rounded-xl border flex flex-col gap-2" style="border-color: var(--border-color);">
           <div class="font-bold text-sm">ورود دیکشنری جدید (JSON یا خروجی Anki TSV/CSV)</div>
-          <p style="color: var(--text-secondary);">فایل خروجی دک انکی (TSV با Tab یا CSV) یا فایل JSON را انتخاب کنید.</p>
+          <p style="color: var(--text-secondary);">فایل خروجی دک انکی یا فایل JSON ساخته شده را انتخاب کنید (همراه با نوار پیشرفت و بدون هنگ).</p>
           <label class="cursor-pointer py-2 px-3 rounded-lg text-center font-medium text-white" style="background: var(--accent);">
             انتخاب فایل دیکشنری (.json / .tsv / .csv / .txt)
             <input id="importDictInput" type="file" accept=".json,.tsv,.csv,.txt" class="hidden" />
@@ -516,7 +583,7 @@
     </div>
   </div>
 
-  <!-- Modal: Anki Spaced Repetition Hub (Setup + Review) -->
+  <!-- Modal: Anki Spaced Repetition Hub -->
   <div id="ankiModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]" style="background: var(--bg-surface); border-color: var(--border-color);">
       <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
@@ -527,7 +594,6 @@
         <button id="closeAnkiModalBtn" class="p-1 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
 
-      <!-- Setup View -->
       <div id="ankiSetupView" class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
         <div>
           <div class="font-bold mb-1.5 flex items-center justify-between">
@@ -578,7 +644,6 @@
         </button>
       </div>
 
-      <!-- Active Review View -->
       <div id="ankiReviewView" class="hidden p-4 flex flex-col gap-4">
         <div class="flex items-center justify-between text-xs" style="color: var(--text-secondary);">
           <span id="ankiProgressLabel">1 / 10</span>
@@ -586,7 +651,7 @@
           <button id="ankiBackToSetupBtn" class="underline">تنظیمات</button>
         </div>
 
-        <div id="ankiCardBox" class="py-10 px-5 rounded-2xl border cursor-pointer select-none text-center transition" style="background: var(--bg-elevated); border-color: var(--border-color);">
+        <div id="ankiCardBox" class="py-10 px-5 rounded-2xl border cursor-pointer select-none text-center" style="background: var(--bg-elevated); border-color: var(--border-color);">
           <div id="ankiCardDiffTag" class="inline-block text-[10px] px-2 py-0.5 rounded-full mb-3"></div>
           <div id="ankiCardFront" class="text-2xl font-bold mb-2"></div>
           <div id="ankiCardBack" class="hidden text-sm mt-4 pt-4 border-t leading-relaxed" style="border-color: var(--border-color); color: var(--text-secondary);"></div>
@@ -654,11 +719,11 @@
     ];
 
     const DIFF_LABELS = {
-      1: { text: 'خیلی آسان', bg: 'rgba(16,185,129,0.15)', color: '#10b981' },
-      2: { text: 'آسان', bg: 'rgba(59,130,246,0.15)', color: '#3b82f6' },
-      3: { text: 'متوسط', bg: 'rgba(245,158,11,0.15)', color: '#f59e0b' },
-      4: { text: 'سخت', bg: 'rgba(249,115,22,0.15)', color: '#f97316' },
-      5: { text: 'خیلی سخت', bg: 'rgba(239,68,68,0.15)', color: '#ef4444' },
+      1: { text: 'خیلی آسان', bg: 'rgba(16,185,129,0.18)', color: '#10b981' },
+      2: { text: 'آسان', bg: 'rgba(59,130,246,0.18)', color: '#3b82f6' },
+      3: { text: 'متوسط', bg: 'rgba(245,158,11,0.18)', color: '#f59e0b' },
+      4: { text: 'سخت', bg: 'rgba(249,115,22,0.18)', color: '#f97316' },
+      5: { text: 'خیلی سخت', bg: 'rgba(239,68,68,0.18)', color: '#ef4444' },
     };
 
     const STARTER_DICTIONARY = {
@@ -783,7 +848,8 @@
       "better": "good", "best": "good", "worse": "bad", "worst": "bad"
     };
 
-    const DB_NAME = 'LexiReadDB';
+    // IndexedDB v2: Separate stores for ultra-fast metadata writes & chunked dictionary storage
+    const DB_NAME = 'LexiReadDB_v2';
     const DB_VERSION = 1;
     let db = null;
 
@@ -792,8 +858,9 @@
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (e) => {
           const d = e.target.result;
-          if (!d.objectStoreNames.contains('dictionary')) d.createObjectStore('dictionary', { keyPath: 'word' });
-          if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('dictChunks')) d.createObjectStore('dictChunks', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('filesMeta')) d.createObjectStore('filesMeta', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('filesContent')) d.createObjectStore('filesContent', { keyPath: 'id' });
         };
         req.onsuccess = () => { db = req.result; resolve(db); };
         req.onerror = () => reject(req.error);
@@ -807,6 +874,16 @@
         const req = tx.objectStore(storeName).getAll();
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = () => resolve([]);
+      });
+    }
+
+    function idbGet(storeName, key) {
+      return new Promise((resolve) => {
+        if (!db) return resolve(null);
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
       });
     }
 
@@ -830,17 +907,6 @@
       });
     }
 
-    function idbBulkPutDict(entries) {
-      return new Promise((resolve) => {
-        if (!db) return resolve();
-        const tx = db.transaction('dictionary', 'readwrite');
-        const store = tx.objectStore('dictionary');
-        for (const item of entries) store.put(item);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    }
-
     const state = {
       dictMap: new Map(),
       filesMeta: {},
@@ -849,15 +915,17 @@
       currentPage: 1,
       totalPages: 1,
       zoom: 1.0,
+      fitWidth: true,
       rotation: 0,
       orientation: 'vertical',
       highlightAll: true,
       theme: 'light',
+      touchMode: 'tap', // 'tap' (stationary tap) | 'long' (long press / text select only)
       activeWord: null,
       editingFileId: null,
       editingWordDiff: 1,
       typography: {
-        font: "'Inter', system-ui, sans-serif",
+        font: "system-ui, -apple-system, sans-serif",
         size: 16,
         lineHeight: 1.8,
         maxWidth: '760px',
@@ -865,12 +933,8 @@
         dir: 'ltr',
         paraGap: 16
       },
-      ankiSession: {
-        cards: [],
-        index: 0,
-        dir: 'w2m',
-        autoSpeak: true
-      }
+      ankiSession: { cards: [], index: 0, dir: 'w2m', autoSpeak: true },
+      isRestoringScroll: false
     };
 
     const el = (id) => document.getElementById(id);
@@ -880,25 +944,47 @@
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2400);
     }
 
-    // Theme
+    function showLoading(title, sub = '', pct = 0) {
+      el('loadingTitle').textContent = title;
+      el('loadingSub').textContent = sub;
+      el('loadingBar').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      el('loadingOverlay').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      el('loadingOverlay').classList.add('hidden');
+    }
+
+    const yieldUI = () => new Promise(r => setTimeout(r, 0));
+
+    // Theme Switcher (Fixed, rapid-click safe)
+    const THEME_ORDER = ['light', 'sepia', 'dark'];
+    const THEME_NAMES = { light: 'روشن', sepia: 'سپیا', dark: 'تاریک' };
+
     function applyTheme(theme) {
+      if (!THEME_NAMES[theme]) theme = 'light';
       state.theme = theme;
       document.documentElement.setAttribute('data-theme', theme);
+      el('themeLabel').textContent = THEME_NAMES[theme];
       try { localStorage.setItem('lexiread_theme', theme); } catch {}
     }
 
     el('themeToggleBtn').addEventListener('click', () => {
-      const order = ['light', 'sepia', 'dark'];
-      const next = order[(order.indexOf(state.theme) + 1) % order.length];
+      const next = THEME_ORDER[(THEME_ORDER.indexOf(state.theme) + 1) % THEME_ORDER.length];
       applyTheme(next);
-      const names = { light: 'تم روشن', sepia: 'تم سپیا (مطالعه)', dark: 'تم تاریک' };
-      showToast(names[next]);
     });
 
-    // View Switching: Library vs Reader
+    // Touch Mode Toggle (prevents accidental selection while scrolling)
+    el('touchModeBtn').addEventListener('click', () => {
+      state.touchMode = state.touchMode === 'tap' ? 'long' : 'tap';
+      el('touchModeLabel').textContent = state.touchMode === 'tap' ? 'لمس: ضربه' : 'لمس: انتخاب متن';
+      showToast(state.touchMode === 'tap' ? 'حالت ضربه دقیق (بدون انتخاب هنگام اسکرول)' : 'حالت فقط با انتخاب متن / نگه داشتن');
+    });
+
+    // View Switching
     function showLibraryView() {
       state.currentFileId = null;
       state.pdfDoc = null;
@@ -913,7 +999,7 @@
     el('goLibraryBtn').addEventListener('click', showLibraryView);
     el('libraryNavPill').addEventListener('click', showLibraryView);
 
-    // Typography Engine
+    // Typography
     function saveTypography() {
       try { localStorage.setItem('lexiread_typo', JSON.stringify(state.typography)); } catch {}
     }
@@ -922,7 +1008,7 @@
       const t = state.typography;
       const rc = el('readerContent');
       if (!state.pdfDoc) {
-        rc.style.maxWidth = t.maxWidth;
+        rc.style.maxWidth = state.fitWidth ? '100%' : t.maxWidth;
         rc.style.fontFamily = t.font;
         rc.style.direction = t.dir;
         rc.style.textAlign = t.align;
@@ -931,6 +1017,10 @@
         p.style.fontSize = `${Math.round(t.size * state.zoom)}px`;
         p.style.lineHeight = t.lineHeight;
         p.style.marginBottom = `${t.paraGap}px`;
+      });
+      document.querySelectorAll('.html-page-body').forEach(b => {
+        b.style.fontSize = `${Math.round(t.size * state.zoom)}px`;
+        b.style.lineHeight = t.lineHeight;
       });
     }
 
@@ -963,37 +1053,15 @@
     }
 
     el('closeTypographyModalBtn').addEventListener('click', () => el('typographyModal').classList.add('hidden'));
-    el('typoFontSelect').addEventListener('change', (e) => {
-      state.typography.font = e.target.value;
-      saveTypography(); applyTypographyToReader();
-    });
-    el('typoSizeSlider').addEventListener('input', (e) => {
-      state.typography.size = Number(e.target.value);
-      el('typoSizeVal').textContent = `${state.typography.size}px`;
-      saveTypography(); applyTypographyToReader();
-    });
-    el('typoLineSlider').addEventListener('input', (e) => {
-      state.typography.lineHeight = Number(e.target.value);
-      el('typoLineVal').textContent = state.typography.lineHeight;
-      saveTypography(); applyTypographyToReader();
-    });
-    el('typoParaSlider').addEventListener('input', (e) => {
-      state.typography.paraGap = Number(e.target.value);
-      el('typoParaVal').textContent = `${state.typography.paraGap}px`;
-      saveTypography(); applyTypographyToReader();
-    });
+    el('typoFontSelect').addEventListener('change', (e) => { state.typography.font = e.target.value; saveTypography(); applyTypographyToReader(); });
+    el('typoSizeSlider').addEventListener('input', (e) => { state.typography.size = Number(e.target.value); el('typoSizeVal').textContent = `${state.typography.size}px`; saveTypography(); applyTypographyToReader(); });
+    el('typoLineSlider').addEventListener('input', (e) => { state.typography.lineHeight = Number(e.target.value); el('typoLineVal').textContent = state.typography.lineHeight; saveTypography(); applyTypographyToReader(); });
+    el('typoParaSlider').addEventListener('input', (e) => { state.typography.paraGap = Number(e.target.value); el('typoParaVal').textContent = `${state.typography.paraGap}px`; saveTypography(); applyTypographyToReader(); });
     el('typoWidthBtns').querySelectorAll('button').forEach(b => {
-      b.onclick = () => {
-        state.typography.maxWidth = b.dataset.w;
-        saveTypography(); syncTypoButtons(); applyTypographyToReader();
-      };
+      b.onclick = () => { state.fitWidth = false; state.typography.maxWidth = b.dataset.w; saveTypography(); syncTypoButtons(); applyTypographyToReader(); };
     });
     el('typoAlignBtns').querySelectorAll('button').forEach(b => {
-      b.onclick = () => {
-        state.typography.align = b.dataset.align;
-        state.typography.dir = b.dataset.dir;
-        saveTypography(); syncTypoButtons(); applyTypographyToReader();
-      };
+      b.onclick = () => { state.typography.align = b.dataset.align; state.typography.dir = b.dataset.dir; saveTypography(); syncTypoButtons(); applyTypographyToReader(); };
     });
 
     // Lemmatizer
@@ -1005,14 +1073,10 @@
       if (w.endsWith('es') && w.length > 3) candidates.push(w.slice(0, -2));
       if (w.endsWith('s') && w.length > 2) candidates.push(w.slice(0, -1));
       if (w.endsWith('ied') && w.length > 4) candidates.push(w.slice(0, -3) + 'y');
-      if (w.endsWith('ed') && w.length > 3) {
-        candidates.push(w.slice(0, -2));
-        candidates.push(w.slice(0, -1));
-      }
+      if (w.endsWith('ed') && w.length > 3) { candidates.push(w.slice(0, -2)); candidates.push(w.slice(0, -1)); }
       if (w.endsWith('ing') && w.length > 4) {
         const stem = w.slice(0, -3);
-        candidates.push(stem);
-        candidates.push(stem + 'e');
+        candidates.push(stem, stem + 'e');
         if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) candidates.push(stem.slice(0, -1));
       }
       if (w.endsWith('ly') && w.length > 3) candidates.push(w.slice(0, -2));
@@ -1044,7 +1108,7 @@
       return 'بدون توضیح';
     }
 
-    // Handle Selection + Auto-Difficulty Escalation
+    // Instant Lookup & Zero-Scroll-Jump Update
     function handleWordOrPhraseSelect(rawText) {
       const cleaned = rawText.trim().replace(/\s+/g, ' ');
       if (!cleaned) return;
@@ -1126,25 +1190,24 @@
           addedAt: Date.now(),
           lookupCount: 1,
           difficulty: 1,
-          // Anki SM-2 fields
           ease: 2.5,
           interval: 0,
           reps: 0,
           dueAt: Date.now()
         };
       } else {
-        // Repeatedly selected in the file -> auto-escalate difficulty!
         const entry = file.words[wordKey];
         entry.lookupCount = (entry.lookupCount || 1) + 1;
-        const curDiff = entry.difficulty || 1;
-        if (curDiff < 5) {
-          entry.difficulty = curDiff + 1;
-          showToast(`تکرار کلمه "${wordKey}" — سختی به ${entry.difficulty} افزایش یافت`);
+        if ((entry.difficulty || 1) < 5) {
+          entry.difficulty = (entry.difficulty || 1) + 1;
         }
       }
-      saveCurrentFileMeta();
-      renderSavedWordsList();
-      applyHighlightsToDOM();
+
+      // Fast non-blocking metadata save + targeted single-word highlight update
+      el('wordCountBadge').textContent = Object.keys(file.words).length;
+      saveCurrentFileMetaDebounced();
+      applySingleWordHighlight(wordKey);
+      if (!el('wordListPanel').classList.contains('hidden')) renderSavedWordsList();
     }
 
     function updateDictBarStatus(wordKey) {
@@ -1162,10 +1225,7 @@
         diffBadge.classList.remove('hidden');
 
         btn.classList.remove('hidden');
-        btn.innerHTML = entry.active
-          ? `<i data-lucide="eye" class="w-3 h-3"></i><span>هایلایت فعال</span>`
-          : `<i data-lucide="eye-off" class="w-3 h-3"></i><span>هایلایت خاموش</span>`;
-        lucide.createIcons();
+        btn.textContent = entry.active ? 'هایلایت فعال' : 'هایلایت خاموش';
       } else {
         diffBadge.classList.add('hidden');
         btn.classList.add('hidden');
@@ -1176,21 +1236,48 @@
       return state.currentFileId ? state.filesMeta[state.currentFileId] : null;
     }
 
-    async function saveCurrentFileMeta() {
+    let saveMetaTimer = null;
+    function saveCurrentFileMetaDebounced() {
+      clearTimeout(saveMetaTimer);
+      saveMetaTimer = setTimeout(() => {
+        const file = getCurrentFile();
+        if (file) {
+          file.updatedAt = Date.now();
+          idbPut('filesMeta', { ...file });
+        }
+      }, 200);
+    }
+
+    async function saveCurrentFileMetaImmediate() {
       const file = getCurrentFile();
       if (!file) return;
       file.updatedAt = Date.now();
-      await idbPut('files', { ...file });
+      await idbPut('filesMeta', { ...file });
     }
 
-    // Highlight Engine
+    // Targeted O(1)-ish highlight update for ONE word (no full DOM scan!)
+    function applySingleWordHighlight(wordKey) {
+      const file = getCurrentFile();
+      const entry = file && file.words ? file.words[wordKey] : null;
+      const shouldShow = state.highlightAll && entry && entry.active;
+      const selector = `.word-token[data-word="${CSS.escape(wordKey)}"]`;
+      document.querySelectorAll(selector).forEach(span => {
+        if (shouldShow) {
+          span.style.backgroundColor = entry.color;
+          span.style.borderBottom = '2px solid rgba(79,70,229,0.45)';
+        } else {
+          span.style.backgroundColor = '';
+          span.style.borderBottom = '';
+        }
+      });
+    }
+
     function applyHighlightsToDOM() {
       const file = getCurrentFile();
       const wordsMap = (file && file.words) ? file.words : {};
 
       document.querySelectorAll('.word-token').forEach(span => {
-        const w = span.dataset.word;
-        const entry = wordsMap[w];
+        const entry = wordsMap[span.dataset.word];
         if (state.highlightAll && entry && entry.active) {
           span.style.backgroundColor = entry.color;
           span.style.borderBottom = '2px solid rgba(79,70,229,0.45)';
@@ -1235,10 +1322,10 @@
       const file = getCurrentFile();
       if (!file || !state.activeWord || !file.words[state.activeWord]) return;
       file.words[state.activeWord].active = !file.words[state.activeWord].active;
-      saveCurrentFileMeta();
+      saveCurrentFileMetaDebounced();
       updateDictBarStatus(state.activeWord);
-      renderSavedWordsList();
-      applyHighlightsToDOM();
+      applySingleWordHighlight(state.activeWord);
+      if (!el('wordListPanel').classList.contains('hidden')) renderSavedWordsList();
     });
 
     el('speakWordBtn').addEventListener('click', () => speakText(state.activeWord));
@@ -1251,6 +1338,7 @@
       window.speechSynthesis.speak(u);
     }
 
+    // Tokenize plain text
     function tokenizeTextToHTML(text) {
       const paragraphs = text.split(/\n{2,}/);
       return paragraphs.map(p => {
@@ -1262,7 +1350,41 @@
       }).join('');
     }
 
-    function paginateText(fullText, chunkSize = 1800) {
+    // Tokenize rich HTML node tree IN-PLACE without breaking CSS, tables, or <img> tags!
+    function wrapWordsInElement(rootEl) {
+      const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+        acceptNode: (node) => {
+          const parentTag = node.parentElement ? node.parentElement.tagName : '';
+          if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE'].includes(parentTag)) return NodeFilter.FILTER_REJECT;
+          if (!/[a-zA-Z]/.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const textNodes = [];
+      let n;
+      while ((n = walker.nextNode())) textNodes.push(n);
+
+      for (const tn of textNodes) {
+        const frag = document.createDocumentFragment();
+        const parts = tn.nodeValue.split(/([a-zA-Z]+(?:'[a-zA-Z]+)?)/g);
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+          if (i % 2 === 1) {
+            const sp = document.createElement('span');
+            sp.className = 'word-token';
+            sp.dataset.word = part.toLowerCase();
+            sp.textContent = part;
+            frag.appendChild(sp);
+          } else {
+            frag.appendChild(document.createTextNode(part));
+          }
+        }
+        tn.parentNode.replaceChild(frag, tn);
+      }
+    }
+
+    function paginateText(fullText, chunkSize = 2200) {
       const paragraphs = fullText.split(/\n{2,}/);
       const pages = [];
       let current = '';
@@ -1278,7 +1400,8 @@
       return pages.length ? pages : [''];
     }
 
-    function renderTextPages(pages) {
+    // Render Text or Rich HTML Pages
+    function renderDocumentPages(pages, isHtml = false) {
       state.pdfDoc = null;
       state.totalPages = pages.length;
       const container = el('readerContent');
@@ -1287,65 +1410,93 @@
 
       pages.forEach((pageContent, idx) => {
         const pageDiv = document.createElement('div');
-        pageDiv.className = 'page-block p-5 sm:p-7 rounded-2xl mb-4 border';
+        pageDiv.className = 'page-block p-4 sm:p-6 rounded-2xl mb-4 border';
         pageDiv.style.background = 'var(--bg-surface)';
         pageDiv.style.borderColor = 'var(--border-color)';
         pageDiv.style.transform = `rotate(${state.rotation}deg)`;
         pageDiv.dataset.page = idx + 1;
-        pageDiv.innerHTML = `<div class="text-[11px] mb-3 pb-1 border-b flex justify-between" style="color: var(--text-secondary); border-color: var(--border-color); direction: ltr;"><span>Page ${idx + 1} / ${pages.length}</span></div><div class="text-page-body">${tokenizeTextToHTML(pageContent)}</div>`;
+
+        const header = `<div class="text-[11px] mb-3 pb-1 border-b flex justify-between" style="color: var(--text-secondary); border-color: var(--border-color); direction: ltr;"><span>Page ${idx + 1} / ${pages.length}</span></div>`;
+        const body = document.createElement('div');
+        body.className = isHtml ? 'html-page-body' : 'text-page-body';
+        if (isHtml) {
+          body.innerHTML = pageContent;
+          wrapWordsInElement(body);
+        } else {
+          body.innerHTML = tokenizeTextToHTML(pageContent);
+        }
+        pageDiv.innerHTML = header;
+        pageDiv.appendChild(body);
         container.appendChild(pageDiv);
       });
 
       applyTypographyToReader();
       updatePaginationUI();
       applyHighlightsToDOM();
+      setupPageObserver();
     }
 
+    // Crisp, Mobile-Fitted PDF Renderer (with cMap + devicePixelRatio + progressive render)
     async function renderPDFDocument(arrayBuffer, fileMeta) {
       if (!window.pdfjsLib) { showToast('کتابخانه PDF بارگذاری نشده است'); return; }
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const loadingTask = pdfjsLib.getDocument({
+        data: arrayBuffer,
+        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'
+      });
       state.pdfDoc = await loadingTask.promise;
       state.totalPages = state.pdfDoc.numPages;
 
       const container = el('readerContent');
       container.innerHTML = '';
-      container.style.maxWidth = '960px';
+      container.style.maxWidth = '100%';
       container.className = `mx-auto ${state.orientation === 'horizontal' ? 'reader-horizontal h-full' : ''}`;
 
+      const availWidth = Math.max(260, el('readerContainer').clientWidth - 28);
+
       for (let i = 1; i <= state.totalPages; i++) {
+        showLoading('در حال آماده‌سازی صفحات PDF...', `صفحه ${i} از ${state.totalPages}`, Math.round((i / state.totalPages) * 100));
         const pageWrap = document.createElement('div');
         pageWrap.className = 'page-block pdf-page-wrap rounded-xl';
         pageWrap.id = `pdf-page-${i}`;
         pageWrap.dataset.page = i;
         container.appendChild(pageWrap);
-        await renderSinglePDFPage(i, pageWrap, i === 1 && fileMeta && !fileMeta.coverImage ? fileMeta : null);
+        await renderSinglePDFPage(i, pageWrap, availWidth, i === 1 && fileMeta && !fileMeta.coverImage ? fileMeta : null);
+        if (i % 3 === 0) await yieldUI();
       }
 
       updatePaginationUI();
       applyHighlightsToDOM();
+      setupPageObserver();
     }
 
-    async function renderSinglePDFPage(pageNum, wrapper, captureThumbForMeta) {
+    async function renderSinglePDFPage(pageNum, wrapper, availWidth, captureThumbForMeta) {
       const page = await state.pdfDoc.getPage(pageNum);
-      const scale = 1.3 * state.zoom;
-      const viewport = page.getViewport({ scale, rotation: state.rotation });
+      const baseVp = page.getViewport({ scale: 1, rotation: state.rotation });
+      const fitScale = (availWidth || Math.max(260, el('readerContainer').clientWidth - 28)) / baseVp.width;
+      const cssScale = state.fitWidth ? fitScale * state.zoom : 1.2 * state.zoom;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
-      wrapper.style.width = `${viewport.width}px`;
-      wrapper.style.height = `${viewport.height}px`;
+      const viewport = page.getViewport({ scale: cssScale, rotation: state.rotation });
+      const renderViewport = page.getViewport({ scale: cssScale * dpr, rotation: state.rotation });
+
+      wrapper.style.width = `${Math.floor(viewport.width)}px`;
+      wrapper.style.height = `${Math.floor(viewport.height)}px`;
       wrapper.innerHTML = '';
 
       const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
+      canvas.width = Math.floor(renderViewport.width);
+      canvas.height = Math.floor(renderViewport.height);
       wrapper.appendChild(canvas);
 
       const ctx = canvas.getContext('2d');
-      await page.render({ canvasContext: ctx, viewport }).promise;
+      await page.render({ canvasContext: ctx, viewport: renderViewport }).promise;
 
       if (captureThumbForMeta) {
         try {
-          captureThumbForMeta.coverImage = canvas.toDataURL('image/jpeg', 0.55);
-          await idbPut('files', { ...captureThumbForMeta });
+          captureThumbForMeta.coverImage = canvas.toDataURL('image/jpeg', 0.5);
+          await idbPut('filesMeta', { ...captureThumbForMeta });
         } catch {}
       }
 
@@ -1362,24 +1513,106 @@
       });
     }
 
-    el('readerContent').addEventListener('mouseup', () => {
+    // Touch-safe Word Selection (prevents accidental selection while scrolling!)
+    let pointerStart = null;
+    el('readerContent').addEventListener('pointerdown', (e) => {
+      pointerStart = { x: e.clientX, y: e.clientY, time: Date.now() };
+    });
+
+    el('readerContent').addEventListener('pointerup', (e) => {
       setTimeout(() => {
         const sel = window.getSelection();
         const selectedStr = sel ? sel.toString().trim() : '';
-        if (selectedStr && selectedStr.length > 0) handleWordOrPhraseSelect(selectedStr);
-      }, 10);
+        if (selectedStr && selectedStr.length > 0) {
+          handleWordOrPhraseSelect(selectedStr);
+          pointerStart = null;
+          return;
+        }
+
+        if (!pointerStart) return;
+        const dx = Math.abs(e.clientX - pointerStart.x);
+        const dy = Math.abs(e.clientY - pointerStart.y);
+        const dt = Date.now() - pointerStart.time;
+        pointerStart = null;
+
+        // Ignore scroll/swipe gestures
+        if (dx > 8 || dy > 8) return;
+        // In 'long' mode, require holding >= 280ms for single word
+        if (state.touchMode === 'long' && dt < 280) return;
+
+        const token = e.target.closest('.word-token');
+        if (token) {
+          document.querySelectorAll('.word-token.active-selected').forEach(t => t.classList.remove('active-selected'));
+          token.classList.add('active-selected');
+          handleWordOrPhraseSelect(token.dataset.word);
+        }
+      }, 15);
     });
 
-    el('readerContent').addEventListener('click', (e) => {
-      const sel = window.getSelection();
-      if (sel && sel.toString().trim().length > 1) return;
-      const token = e.target.closest('.word-token');
-      if (token) {
-        document.querySelectorAll('.word-token.active-selected').forEach(t => t.classList.remove('active-selected'));
-        token.classList.add('active-selected');
-        handleWordOrPhraseSelect(token.dataset.word);
-      }
+    // Scroll & Page Position Memory (Fixes Issue #4)
+    let pageObserver = null;
+    function setupPageObserver() {
+      if (pageObserver) pageObserver.disconnect();
+      const rc = el('readerContainer');
+      pageObserver = new IntersectionObserver((entries) => {
+        if (state.isRestoringScroll) return;
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const p = Number(entry.target.dataset.page);
+            if (p && p !== state.currentPage) {
+              state.currentPage = p;
+              updatePaginationUI();
+              updateBookmarkUI();
+              const f = getCurrentFile();
+              if (f) { f.lastPage = p; saveCurrentFileMetaDebounced(); }
+            }
+          }
+        }
+      }, { root: rc, threshold: 0.25 });
+
+      document.querySelectorAll('.page-block').forEach(b => pageObserver.observe(b));
+    }
+
+    let scrollSaveTimer = null;
+    el('readerContainer').addEventListener('scroll', () => {
+      if (state.isRestoringScroll) return;
+      const f = getCurrentFile();
+      if (!f) return;
+      clearTimeout(scrollSaveTimer);
+      scrollSaveTimer = setTimeout(() => {
+        f.scrollY = el('readerContainer').scrollTop;
+        f.lastPage = state.currentPage;
+        saveCurrentFileMetaDebounced();
+      }, 250);
     });
+
+    // Helper: Sanitize HTML & resolve EPUB internal images
+    function sanitizeHtmlString(rawHtml) {
+      const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+      doc.querySelectorAll('script, iframe, object, embed').forEach(s => s.remove());
+      const styles = Array.from(doc.querySelectorAll('style')).map(s => s.outerHTML).join('\n');
+      return styles + (doc.body ? doc.body.innerHTML : rawHtml);
+    }
+
+    async function resolveEpubImages(htmlStr, zip) {
+      const doc = new DOMParser().parseFromString(htmlStr, 'text/html');
+      doc.querySelectorAll('script').forEach(s => s.remove());
+      const imgs = doc.querySelectorAll('img');
+      for (const img of imgs) {
+        const src = img.getAttribute('src');
+        if (!src || src.startsWith('data:') || src.startsWith('http')) continue;
+        const cleanName = src.split('/').pop();
+        const matchKey = Object.keys(zip.files).find(k => k.endsWith('/' + cleanName) || k === cleanName);
+        if (matchKey) {
+          const b64 = await zip.files[matchKey].async('base64');
+          const ext = cleanName.split('.').pop().toLowerCase();
+          const mime = ext === 'png' ? 'image/png' : (ext === 'svg' ? 'image/svg+xml' : 'image/jpeg');
+          img.setAttribute('src', `data:${mime};base64,${b64}`);
+        }
+      }
+      const styles = Array.from(doc.querySelectorAll('style')).map(s => s.outerHTML).join('\n');
+      return styles + (doc.body ? doc.body.innerHTML : htmlStr);
+    }
 
     // Open File
     el('fileInput').addEventListener('change', async (e) => {
@@ -1387,29 +1620,26 @@
       if (!file) return;
       const ext = file.name.split('.').pop().toLowerCase();
       const fileId = `${file.name}_${file.size}`;
-      showToast(`در حال باز کردن ${file.name}...`);
+      showLoading(`در حال باز کردن ${file.name}...`, 'آماده‌سازی صفحات و تصاویر', 15);
+      await yieldUI();
 
       try {
         if (!state.filesMeta[fileId]) {
           const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
           state.filesMeta[fileId] = {
-            id: fileId,
-            name: file.name,
-            displayName: cleanTitle,
-            ext,
+            id: fileId, name: file.name, displayName: cleanTitle, ext,
+            isHtml: (ext === 'html' || ext === 'htm' || ext === 'epub' || ext === 'docx'),
             coverColor: COVER_GRADIENTS[Object.keys(state.filesMeta).length % COVER_GRADIENTS.length],
-            coverImage: null,
-            bookmarks: [],
-            lastPage: 1,
-            totalPages: 1,
-            words: {},
-            textPages: null,
-            updatedAt: Date.now()
+            coverImage: null, bookmarks: [], lastPage: 1, scrollY: 0, totalPages: 1,
+            words: {}, updatedAt: Date.now()
           };
         }
         const meta = state.filesMeta[fileId];
         state.currentFileId = fileId;
         state.currentPage = meta.lastPage || 1;
+        state.fitWidth = true;
+        state.zoom = 1.0;
+        el('zoomLabel').textContent = '100%';
         openReaderUI(meta.displayName || meta.name);
 
         if (ext === 'pdf') {
@@ -1417,47 +1647,72 @@
           await renderPDFDocument(buf, meta);
         } else if (ext === 'docx') {
           const buf = await file.arrayBuffer();
-          const result = await mammoth.extractRawText({ arrayBuffer: buf });
-          meta.textPages = paginateText(result.value);
-          renderTextPages(meta.textPages);
+          const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+          const pages = [result.value];
+          meta.isHtml = true;
+          await idbPut('filesContent', { id: fileId, pages, isHtml: true });
+          renderDocumentPages(pages, true);
         } else if (ext === 'epub') {
           const buf = await file.arrayBuffer();
           const zip = await JSZip.loadAsync(buf);
-          const texts = [];
           const htmlFiles = Object.keys(zip.files).filter(n => /\.(xhtml|html|htm)$/i.test(n)).sort();
-          for (const path of htmlFiles) {
-            const raw = await zip.files[path].async('string');
-            const doc = new DOMParser().parseFromString(raw, 'text/html');
-            const bodyTxt = (doc.body && doc.body.innerText) ? doc.body.innerText.trim() : '';
-            if (bodyTxt.length > 40) texts.push(bodyTxt);
+          const pages = [];
+          for (let i = 0; i < htmlFiles.length; i++) {
+            showLoading('در حال استخراج فصل‌های EPUB...', `فصل ${i + 1} از ${htmlFiles.length}`, Math.round(((i + 1) / htmlFiles.length) * 100));
+            const raw = await zip.files[htmlFiles[i]].async('string');
+            const resolved = await resolveEpubImages(raw, zip);
+            if (resolved.replace(/<[^>]+>/g, '').trim().length > 20 || resolved.includes('<img')) {
+              pages.push(resolved);
+            }
+            if (i % 4 === 0) await yieldUI();
           }
-          meta.textPages = paginateText(texts.join('\n\n'));
-          renderTextPages(meta.textPages);
+          meta.isHtml = true;
+          await idbPut('filesContent', { id: fileId, pages: pages.length ? pages : ['<p>محتوایی یافت نشد</p>'], isHtml: true });
+          renderDocumentPages(pages.length ? pages : ['<p>محتوایی یافت نشد</p>'], true);
         } else if (ext === 'html' || ext === 'htm') {
           const raw = await file.text();
-          const doc = new DOMParser().parseFromString(raw, 'text/html');
-          const txt = (doc.body && doc.body.innerText) ? doc.body.innerText : raw;
-          meta.textPages = paginateText(txt);
-          renderTextPages(meta.textPages);
+          const cleanHtml = sanitizeHtmlString(raw);
+          const pages = [cleanHtml];
+          meta.isHtml = true;
+          await idbPut('filesContent', { id: fileId, pages, isHtml: true });
+          renderDocumentPages(pages, true);
         } else {
           let raw = await file.text();
           if (ext === 'md') raw = raw.replace(/^#+\s*/gm, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
-          meta.textPages = paginateText(raw);
-          renderTextPages(meta.textPages);
+          const pages = paginateText(raw);
+          meta.isHtml = false;
+          await idbPut('filesContent', { id: fileId, pages, isHtml: false });
+          renderDocumentPages(pages, false);
         }
 
         meta.totalPages = state.totalPages;
-        await saveCurrentFileMeta();
+        await saveCurrentFileMetaImmediate();
         renderSavedWordsList();
         updateBookmarkUI();
-        goToPage(state.currentPage);
-        showToast('فایل با موفقیت باز شد');
+        restoreScrollOrPage(meta);
+        showToast('فایل آماده مطالعه است');
       } catch (err) {
         console.error(err);
         showToast('خطا در خواندن فایل');
+      } finally {
+        hideLoading();
       }
       e.target.value = '';
     });
+
+    function restoreScrollOrPage(meta) {
+      state.isRestoringScroll = true;
+      requestAnimationFrame(() => {
+        if (meta.scrollY && meta.scrollY > 20) {
+          el('readerContainer').scrollTop = meta.scrollY;
+        } else if (meta.lastPage && meta.lastPage > 1) {
+          goToPage(meta.lastPage, false);
+        } else {
+          el('readerContainer').scrollTop = 0;
+        }
+        setTimeout(() => { state.isRestoringScroll = false; }, 350);
+      });
+    }
 
     function openReaderUI(title) {
       el('headerFileName').textContent = title;
@@ -1466,7 +1721,6 @@
       el('readerContent').classList.remove('hidden');
     }
 
-    // Pagination
     function updatePaginationUI() {
       el('pageIndicator').textContent = `صفحه ${state.currentPage} از ${state.totalPages}`;
       el('pageSlider').max = state.totalPages;
@@ -1475,18 +1729,15 @@
       el('nextPageBtn').disabled = state.currentPage >= state.totalPages;
     }
 
-    function goToPage(num) {
+    function goToPage(num, save = true) {
       const target = Math.max(1, Math.min(state.totalPages, Number(num)));
       state.currentPage = target;
       updatePaginationUI();
       const pageEl = document.querySelector(`.page-block[data-page="${target}"]`);
-      if (pageEl) pageEl.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'start' });
-
-      const file = getCurrentFile();
-      if (file) {
-        file.lastPage = target;
-        file.totalPages = state.totalPages;
-        saveCurrentFileMeta();
+      if (pageEl) pageEl.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'start' });
+      if (save) {
+        const file = getCurrentFile();
+        if (file) { file.lastPage = target; file.totalPages = state.totalPages; saveCurrentFileMetaDebounced(); }
       }
       updateBookmarkUI();
     }
@@ -1495,13 +1746,10 @@
     el('nextPageBtn').addEventListener('click', () => goToPage(state.currentPage + 1));
     el('pageSlider').addEventListener('input', (e) => goToPage(e.target.value));
 
-    // Editable & Deletable Bookmarks
+    // Bookmarks
     function normalizeBookmarks(file) {
       if (!file || !file.bookmarks) return [];
-      file.bookmarks = file.bookmarks.map((b, i) => {
-        if (typeof b === 'number') return { id: `bm_${b}_${i}`, page: b, title: `صفحه ${b}`, note: '' };
-        return b;
-      });
+      file.bookmarks = file.bookmarks.map((b, i) => typeof b === 'number' ? { id: `bm_${b}_${i}`, page: b, title: `صفحه ${b}`, note: '' } : b);
       return file.bookmarks;
     }
 
@@ -1523,16 +1771,11 @@
         bms.splice(existingIdx, 1);
         showToast(`بوک‌مارک صفحه ${state.currentPage} حذف شد`);
       } else {
-        bms.push({
-          id: `bm_${Date.now()}`,
-          page: state.currentPage,
-          title: `نشانک صفحه ${state.currentPage}`,
-          note: ''
-        });
+        bms.push({ id: `bm_${Date.now()}`, page: state.currentPage, title: `نشانک صفحه ${state.currentPage}`, note: '' });
         bms.sort((a, b) => a.page - b.page);
         showToast(`صفحه ${state.currentPage} بوک‌مارک شد`);
       }
-      saveCurrentFileMeta();
+      saveCurrentFileMetaDebounced();
       updateBookmarkUI();
     });
 
@@ -1545,7 +1788,6 @@
         list.innerHTML = '<div class="text-center py-6 opacity-70">هنوز صفحه‌ای بوک‌مارک نشده است.</div>';
         return;
       }
-
       bms.forEach((bm, idx) => {
         const card = document.createElement('div');
         card.className = 'p-2.5 rounded-xl border flex flex-col gap-2';
@@ -1568,60 +1810,68 @@
         card.querySelector('.bm-save-btn').onclick = () => {
           bm.title = card.querySelector('.bm-title-input').value.trim() || `صفحه ${bm.page}`;
           bm.note = card.querySelector('.bm-note-input').value.trim();
-          saveCurrentFileMeta();
+          saveCurrentFileMetaDebounced();
           showToast('بوک‌مارک ذخیره شد');
         };
         card.querySelector('.bm-del-btn').onclick = () => {
-          bms.splice(idx, 1);
-          saveCurrentFileMeta();
-          updateBookmarkUI();
-          renderBookmarksModal();
+          bms.splice(idx, 1); saveCurrentFileMetaDebounced(); updateBookmarkUI(); renderBookmarksModal();
         };
-        card.querySelector('.bm-jump-btn').onclick = () => {
-          goToPage(bm.page);
-          el('bookmarksModal').classList.add('hidden');
-        };
+        card.querySelector('.bm-jump-btn').onclick = () => { goToPage(bm.page); el('bookmarksModal').classList.add('hidden'); };
         list.appendChild(card);
       });
     }
 
-    el('bookmarksListBtn').addEventListener('click', () => {
-      renderBookmarksModal();
-      el('bookmarksModal').classList.remove('hidden');
-    });
+    el('bookmarksListBtn').addEventListener('click', () => { renderBookmarksModal(); el('bookmarksModal').classList.remove('hidden'); });
     el('closeBookmarksModalBtn').addEventListener('click', () => el('bookmarksModal').classList.add('hidden'));
 
-    // Orientation, Rotate, Zoom
+    // Orientation, Rotate, Fit Width, Zoom (25% - 250%)
     el('orientationBtn').addEventListener('click', () => {
       state.orientation = state.orientation === 'vertical' ? 'horizontal' : 'vertical';
       el('orientationLabel').textContent = state.orientation === 'vertical' ? 'عمودی' : 'افقی';
       const content = el('readerContent');
       if (state.orientation === 'horizontal') content.classList.add('reader-horizontal', 'h-full');
       else content.classList.remove('reader-horizontal', 'h-full');
-      showToast(state.orientation === 'vertical' ? 'حالت مطالعه عمودی' : 'حالت مطالعه افقی');
     });
 
     el('rotateBtn').addEventListener('click', async () => {
       state.rotation = (state.rotation + 90) % 360;
       if (state.pdfDoc) {
+        const availWidth = Math.max(260, el('readerContainer').clientWidth - 28);
         for (let i = 1; i <= state.totalPages; i++) {
           const w = el(`pdf-page-${i}`);
-          if (w) await renderSinglePDFPage(i, w, null);
+          if (w) await renderSinglePDFPage(i, w, availWidth, null);
         }
         applyHighlightsToDOM();
       } else {
         document.querySelectorAll('.page-block').forEach(b => b.style.transform = `rotate(${state.rotation}deg)`);
       }
-      showToast(`چرخش ${state.rotation} درجه`);
+    });
+
+    el('fitWidthBtn').addEventListener('click', async () => {
+      state.fitWidth = true;
+      state.zoom = 1.0;
+      el('zoomLabel').textContent = '100%';
+      if (state.pdfDoc) {
+        const availWidth = Math.max(260, el('readerContainer').clientWidth - 28);
+        for (let i = 1; i <= state.totalPages; i++) {
+          const w = el(`pdf-page-${i}`);
+          if (w) await renderSinglePDFPage(i, w, availWidth, null);
+        }
+        applyHighlightsToDOM();
+      } else {
+        applyTypographyToReader();
+      }
+      showToast('متناسب با عرض صفحه تنظیم شد');
     });
 
     async function updateZoom(delta) {
-      state.zoom = Math.max(0.7, Math.min(2.0, +(state.zoom + delta).toFixed(2)));
+      state.zoom = Math.max(0.25, Math.min(2.5, +(state.zoom + delta).toFixed(2)));
       el('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
       if (state.pdfDoc) {
+        const availWidth = Math.max(260, el('readerContainer').clientWidth - 28);
         for (let i = 1; i <= state.totalPages; i++) {
           const w = el(`pdf-page-${i}`);
-          if (w) await renderSinglePDFPage(i, w, null);
+          if (w) await renderSinglePDFPage(i, w, availWidth, null);
         }
         applyHighlightsToDOM();
       } else {
@@ -1632,8 +1882,11 @@
     el('zoomInBtn').addEventListener('click', () => updateZoom(0.15));
     el('zoomOutBtn').addEventListener('click', () => updateZoom(-0.15));
 
-    // Word List Drawer + Difficulty
-    el('openWordListBtn').addEventListener('click', () => el('wordListPanel').classList.toggle('hidden'));
+    // Word List Drawer
+    el('openWordListBtn').addEventListener('click', () => {
+      el('wordListPanel').classList.toggle('hidden');
+      if (!el('wordListPanel').classList.contains('hidden')) renderSavedWordsList();
+    });
     el('closeWordListBtn').addEventListener('click', () => el('wordListPanel').classList.add('hidden'));
 
     function renderSavedWordsList() {
@@ -1667,42 +1920,34 @@
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
-              <span class="w-3 h-3 rounded-full shrink-0 border" style="background:${item.color}; border-color: rgba(0,0,0,0.15);"></span>
+              <span class="w-3 h-3 rounded-full shrink-0 border" style="background:${item.color}; border-color: rgba(0,0,0,0.2);"></span>
               <span class="font-bold text-xs reader-ltr truncate">${escapeHtml(item.word)}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${dInfo.bg}; color:${dInfo.color};">سختی ${d}</span>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button class="toggle-hl-btn p-1 rounded hover:opacity-75" title="روشن/خاموش هایلایت">
-                <i data-lucide="${item.active ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
-              </button>
-              <button class="edit-w-btn p-1 rounded hover:opacity-75" title="ویرایش و سختی">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
-              <button class="del-w-btn p-1 rounded text-red-500 hover:opacity-75" title="حذف">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
+            <div class="flex items-center gap-1 shrink-0 text-[11px]">
+              <button class="toggle-hl-btn px-1.5 py-0.5 rounded border" style="border-color: var(--border-color);">${item.active ? 'روشن' : 'خاموش'}</button>
+              <button class="edit-w-btn px-1.5 py-0.5 rounded border" style="border-color: var(--border-color);">ویرایش</button>
+              <button class="del-w-btn px-1.5 py-0.5 rounded text-red-500">حذف</button>
             </div>
           </div>
           <div class="text-xs leading-relaxed" style="color: var(--text-secondary);">${escapeHtml(item.meaning)}</div>
         `;
-
         card.querySelector('.toggle-hl-btn').onclick = () => {
           item.active = !item.active;
-          saveCurrentFileMeta();
+          saveCurrentFileMetaDebounced();
           renderSavedWordsList();
-          applyHighlightsToDOM();
+          applySingleWordHighlight(item.word);
           if (state.activeWord === item.word) updateDictBarStatus(item.word);
         };
         card.querySelector('.edit-w-btn').onclick = () => openEditWordModal(item.word);
         card.querySelector('.del-w-btn').onclick = () => {
           delete file.words[item.word];
-          saveCurrentFileMeta();
+          saveCurrentFileMetaDebounced();
           renderSavedWordsList();
-          applyHighlightsToDOM();
+          applySingleWordHighlight(item.word);
         };
         listEl.appendChild(card);
       });
-      lucide.createIcons();
     }
 
     el('searchSavedWordsInput').addEventListener('input', renderSavedWordsList);
@@ -1724,7 +1969,7 @@
       showToast(`کلمه "${w}" اضافه شد`);
     });
 
-    // Edit Word & Manual Difficulty Modal
+    // Edit Word Modal
     function openEditWordModal(wordKey) {
       const file = getCurrentFile();
       if (!file || !file.words[wordKey]) return;
@@ -1751,9 +1996,7 @@
       b.onclick = () => { state.editingWordDiff = Number(b.dataset.diff); syncEditWordDiffButtons(); };
     });
 
-    el('dictEditWordBtn').addEventListener('click', () => {
-      if (state.activeWord) openEditWordModal(state.activeWord);
-    });
+    el('dictEditWordBtn').addEventListener('click', () => { if (state.activeWord) openEditWordModal(state.activeWord); });
     el('closeEditModalBtn').addEventListener('click', () => el('editWordModal').classList.add('hidden'));
     el('saveEditWordBtn').addEventListener('click', () => {
       const file = getCurrentFile();
@@ -1762,7 +2005,7 @@
       if (file && file.words[key]) {
         file.words[key].meaning = newMeaning;
         file.words[key].difficulty = state.editingWordDiff;
-        saveCurrentFileMeta();
+        saveCurrentFileMetaDebounced();
         renderSavedWordsList();
         if (state.activeWord === key) {
           el('dictMeaningArea').textContent = newMeaning;
@@ -1773,17 +2016,14 @@
       showToast('ویرایش ذخیره شد');
     });
 
-    // Library Grid + Cover & Name Editing
+    // Library Grid
     function renderLibraryGrid() {
       const grid = el('libraryGrid');
       const files = Object.values(state.filesMeta).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       el('libraryCountLabel').textContent = `${files.length} فایل`;
       grid.innerHTML = '';
 
-      if (!files.length) {
-        el('libraryEmptyMsg').classList.remove('hidden');
-        return;
-      }
+      if (!files.length) { el('libraryEmptyMsg').classList.remove('hidden'); return; }
       el('libraryEmptyMsg').classList.add('hidden');
 
       files.forEach(f => {
@@ -1801,10 +2041,8 @@
         card.innerHTML = `
           <div class="h-36 p-3 flex flex-col justify-between relative cursor-pointer open-file-trigger" style="${coverBg}">
             <div class="flex items-center justify-between">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-black/40 text-white backdrop-blur-sm">${escapeHtml(f.ext || 'TXT')}</span>
-              <button class="edit-file-btn p-1.5 rounded-lg bg-black/40 text-white hover:bg-black/60 backdrop-blur-sm" title="ویرایش نام و کاور">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-              </button>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-black/45 text-white">${escapeHtml(f.ext || 'TXT')}</span>
+              <button class="edit-file-btn px-2 py-1 rounded-lg bg-black/45 text-white text-[10px] hover:bg-black/65">ویرایش</button>
             </div>
             ${f.coverImage ? '' : `<div class="text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow">${escapeHtml(title)}</div>`}
           </div>
@@ -1818,24 +2056,31 @@
         `;
 
         card.querySelectorAll('.open-file-trigger').forEach(node => {
-          node.onclick = (e) => {
+          node.onclick = async (e) => {
             if (e.target.closest('.edit-file-btn')) return;
-            if (f.textPages && f.textPages.length) {
-              openSavedTextFile(f.id);
-            } else {
-              showToast('برای فایل‌های PDF/Word حجیم، دوباره فایل را از دستگاه انتخاب کنید (لغات و بوک‌مارک‌هایتان محفوظ است).');
-            }
+            await openSavedFile(f.id);
           };
         });
-
-        card.querySelector('.edit-file-btn').onclick = (e) => {
-          e.stopPropagation();
-          openEditFileModal(f.id);
-        };
-
+        card.querySelector('.edit-file-btn').onclick = (e) => { e.stopPropagation(); openEditFileModal(f.id); };
         grid.appendChild(card);
       });
-      lucide.createIcons();
+    }
+
+    async function openSavedFile(fileId) {
+      const f = state.filesMeta[fileId];
+      if (!f) return;
+      const contentObj = await idbGet('filesContent', fileId);
+      if (!contentObj || !contentObj.pages) {
+        showToast('برای فایل PDF دوباره فایل را از دستگاه انتخاب کنید (لغات و بوک‌مارک‌ها محفوظ است).');
+        return;
+      }
+      state.currentFileId = fileId;
+      state.currentPage = f.lastPage || 1;
+      openReaderUI(f.displayName || f.name);
+      renderDocumentPages(contentObj.pages, contentObj.isHtml);
+      renderSavedWordsList();
+      updateBookmarkUI();
+      restoreScrollOrPage(f);
     }
 
     function openEditFileModal(fileId) {
@@ -1850,11 +2095,7 @@
         dot.className = 'w-6 h-6 rounded-full border-2';
         dot.style.background = grad;
         dot.style.borderColor = f.coverColor === grad ? 'var(--text-primary)' : 'transparent';
-        dot.onclick = () => {
-          f.coverColor = grad;
-          f.coverImage = null;
-          openEditFileModal(fileId);
-        };
+        dot.onclick = () => { f.coverColor = grad; f.coverImage = null; openEditFileModal(fileId); };
         picker.appendChild(dot);
       });
       el('editFileModal').classList.remove('hidden');
@@ -1864,28 +2105,22 @@
       const imgFile = e.target.files[0];
       if (!imgFile || !state.editingFileId) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        state.filesMeta[state.editingFileId].coverImage = reader.result;
-        showToast('تصویر کاور انتخاب شد');
-      };
+      reader.onload = () => { state.filesMeta[state.editingFileId].coverImage = reader.result; showToast('تصویر کاور انتخاب شد'); };
       reader.readAsDataURL(imgFile);
       e.target.value = '';
     });
 
     el('saveEditFileBtn').addEventListener('click', async () => {
       const f = state.filesMeta[state.editingFileId];
-      if (f) {
-        f.displayName = el('editFileNameInput').value.trim() || f.name;
-        await idbPut('files', { ...f });
-        renderLibraryGrid();
-      }
+      if (f) { f.displayName = el('editFileNameInput').value.trim() || f.name; await idbPut('filesMeta', { ...f }); renderLibraryGrid(); }
       el('editFileModal').classList.add('hidden');
       showToast('اطلاعات کتاب ذخیره شد');
     });
 
     el('deleteFileBtn').addEventListener('click', async () => {
       if (!state.editingFileId) return;
-      await idbDelete('files', state.editingFileId);
+      await idbDelete('filesMeta', state.editingFileId);
+      await idbDelete('filesContent', state.editingFileId);
       delete state.filesMeta[state.editingFileId];
       el('editFileModal').classList.add('hidden');
       renderLibraryGrid();
@@ -1894,7 +2129,7 @@
 
     el('closeEditFileModalBtn').addEventListener('click', () => el('editFileModal').classList.add('hidden'));
 
-    // Anki SM-2 Multi-File Review Hub
+    // Anki SM-2 Hub
     function openAnkiHub(preselectFileId = null) {
       el('ankiSetupView').classList.remove('hidden');
       el('ankiReviewView').classList.add('hidden');
@@ -1927,11 +2162,7 @@
     el('openAnkiHubBtn').addEventListener('click', () => openAnkiHub(state.currentFileId));
     el('reviewCurrentFileBtn').addEventListener('click', () => openAnkiHub(state.currentFileId));
     el('closeAnkiModalBtn').addEventListener('click', () => el('ankiModal').classList.add('hidden'));
-    el('ankiBackToSetupBtn').addEventListener('click', () => {
-      el('ankiReviewView').classList.add('hidden');
-      el('ankiSetupView').classList.remove('hidden');
-    });
-
+    el('ankiBackToSetupBtn').addEventListener('click', () => { el('ankiReviewView').classList.add('hidden'); el('ankiSetupView').classList.remove('hidden'); });
     el('ankiSelectAllFilesBtn').addEventListener('click', () => {
       const cbs = document.querySelectorAll('.anki-file-cb');
       const allChecked = Array.from(cbs).every(c => c.checked);
@@ -1941,7 +2172,6 @@
     el('startAnkiSessionBtn').addEventListener('click', () => {
       const selectedIds = Array.from(document.querySelectorAll('.anki-file-cb:checked')).map(c => c.value);
       if (!selectedIds.length) return showToast('حداقل یک فایل انتخاب کنید');
-
       const mode = el('ankiModeSelect').value;
       const order = el('ankiOrderSelect').value;
       const limit = Math.max(1, Number(el('ankiLimitInput').value) || 30);
@@ -1954,62 +2184,32 @@
         const f = state.filesMeta[fid];
         if (!f || !f.words) return;
         Object.values(f.words).forEach(w => {
-          const dueAt = w.dueAt || 0;
-          const diff = w.difficulty || 1;
-          if (mode === 'due' && dueAt > now) return;
-          if (mode === 'hard' && diff < 4) return;
+          if (mode === 'due' && (w.dueAt || 0) > now) return;
+          if (mode === 'hard' && (w.difficulty || 1) < 4) return;
           pool.push({ fileId: fid, fileName: f.displayName || f.name, entry: w });
         });
       });
 
-      if (!pool.length) return showToast('کارتی با این شرایط برای مرور پیدا نشد!');
-
+      if (!pool.length) return showToast('کارتی با این شرایط پیدا نشد!');
       if (order === 'random') {
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-      } else if (order === 'hardest') {
-        pool.sort((a, b) => (b.entry.difficulty || 1) - (a.entry.difficulty || 1));
-      } else if (order === 'newest') {
-        pool.sort((a, b) => (b.entry.addedAt || 0) - (a.entry.addedAt || 0));
-      } else if (order === 'due') {
-        pool.sort((a, b) => (a.entry.dueAt || 0) - (b.entry.dueAt || 0));
-      }
+        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      } else if (order === 'hardest') pool.sort((a, b) => (b.entry.difficulty || 1) - (a.entry.difficulty || 1));
+      else if (order === 'newest') pool.sort((a, b) => (b.entry.addedAt || 0) - (a.entry.addedAt || 0));
+      else if (order === 'due') pool.sort((a, b) => (a.entry.dueAt || 0) - (b.entry.dueAt || 0));
 
       state.ankiSession.cards = pool.slice(0, limit);
       state.ankiSession.index = 0;
-
       el('ankiSetupView').classList.add('hidden');
       el('ankiReviewView').classList.remove('hidden');
       renderAnkiCard();
     });
 
     function computeSM2(entry, quality) {
-      // quality: 1=Again, 2=Hard, 3=Good, 4=Easy
-      let ease = entry.ease || 2.5;
-      let interval = entry.interval || 0; // in days
-      let reps = entry.reps || 0;
-
-      if (quality === 1) {
-        reps = 0;
-        interval = 0;
-        ease = Math.max(1.3, ease - 0.2);
-      } else if (quality === 2) {
-        interval = interval === 0 ? 0.5 : Math.max(1, Math.round(interval * 1.2));
-        ease = Math.max(1.3, ease - 0.15);
-        reps += 1;
-      } else if (quality === 3) {
-        if (reps === 0) interval = 1;
-        else if (reps === 1) interval = 6;
-        else interval = Math.round(interval * ease);
-        reps += 1;
-      } else if (quality === 4) {
-        if (reps === 0) interval = 4;
-        else interval = Math.round(interval * ease * 1.3);
-        ease += 0.15;
-        reps += 1;
-      }
+      let ease = entry.ease || 2.5, interval = entry.interval || 0, reps = entry.reps || 0;
+      if (quality === 1) { reps = 0; interval = 0; ease = Math.max(1.3, ease - 0.2); }
+      else if (quality === 2) { interval = interval === 0 ? 0.5 : Math.max(1, Math.round(interval * 1.2)); ease = Math.max(1.3, ease - 0.15); reps += 1; }
+      else if (quality === 3) { interval = reps === 0 ? 1 : (reps === 1 ? 6 : Math.round(interval * ease)); reps += 1; }
+      else if (quality === 4) { interval = reps === 0 ? 4 : Math.round(interval * ease * 1.3); ease += 0.15; reps += 1; }
       return { ease, interval, reps };
     }
 
@@ -2029,12 +2229,7 @@
         el('ankiSetupView').classList.remove('hidden');
         return;
       }
-
-      const card = sess.cards[sess.index];
-      const w = card.entry;
-      const d = w.difficulty || 1;
-      const dInfo = DIFF_LABELS[d];
-
+      const card = sess.cards[sess.index], w = card.entry, d = w.difficulty || 1, dInfo = DIFF_LABELS[d];
       el('ankiProgressLabel').textContent = `${sess.index + 1} / ${sess.cards.length}`;
       el('ankiSourceFileLabel').textContent = card.fileName;
       el('ankiCardDiffTag').textContent = `سختی ${d}: ${dInfo.text}`;
@@ -2050,17 +2245,11 @@
         el('ankiCardFront').className = 'text-lg font-bold mb-2 text-center';
         el('ankiCardBack').textContent = w.word;
       }
-
       el('ankiCardBack').classList.add('hidden');
       el('ankiTapHint').classList.remove('hidden');
       el('ankiShowAnswerWrap').classList.remove('hidden');
       el('ankiRatingBtns').classList.add('hidden');
-
-      [1, 2, 3, 4].forEach(q => {
-        const res = computeSM2(w, q);
-        el(`intPreview${q}`).textContent = formatIntervalLabel(res.interval);
-      });
-
+      [1, 2, 3, 4].forEach(q => { el(`intPreview${q}`).textContent = formatIntervalLabel(computeSM2(w, q).interval); });
       if (sess.autoSpeak && sess.dir === 'w2m') speakText(w.word);
     }
 
@@ -2073,111 +2262,138 @@
 
     el('ankiCardBox').addEventListener('click', revealAnkiAnswer);
     el('ankiRevealBtn').addEventListener('click', revealAnkiAnswer);
-    el('ankiSpeakCardBtn').addEventListener('click', () => {
-      const card = state.ankiSession.cards[state.ankiSession.index];
-      if (card) speakText(card.entry.word);
-    });
-
+    el('ankiSpeakCardBtn').addEventListener('click', () => { const c = state.ankiSession.cards[state.ankiSession.index]; if (c) speakText(c.entry.word); });
     el('ankiRatingBtns').querySelectorAll('button').forEach(btn => {
       btn.onclick = async () => {
-        const q = Number(btn.dataset.q);
-        const card = state.ankiSession.cards[state.ankiSession.index];
-        const next = computeSM2(card.entry, q);
-        card.entry.ease = next.ease;
-        card.entry.interval = next.interval;
-        card.entry.reps = next.reps;
-        card.entry.dueAt = next.interval === 0 ? Date.now() + 10 * 60 * 1000 : Date.now() + next.interval * 86400 * 1000;
+        const q = Number(btn.dataset.q), card = state.ankiSession.cards[state.ankiSession.index], next = computeSM2(card.entry, q);
+        card.entry.ease = next.ease; card.entry.interval = next.interval; card.entry.reps = next.reps;
+        card.entry.dueAt = next.interval === 0 ? Date.now() + 600000 : Date.now() + next.interval * 86400000;
         if (q === 1) card.entry.difficulty = Math.min(5, (card.entry.difficulty || 1) + 1);
         if (q === 4) card.entry.difficulty = Math.max(1, (card.entry.difficulty || 1) - 1);
-
         const f = state.filesMeta[card.fileId];
-        if (f) await idbPut('files', { ...f });
-
+        if (f) await idbPut('filesMeta', { ...f });
         state.ankiSession.index += 1;
         renderAnkiCard();
       };
     });
 
-    // Export Anki TSV
     el('exportAnkiBtn').addEventListener('click', () => {
       const file = getCurrentFile();
       if (!file || !file.words || !Object.keys(file.words).length) return showToast('کلمه‌ای برای خروجی وجود ندارد');
       const lines = Object.values(file.words).map(w => `${w.word}\t${w.meaning.replace(/\n/g, ' ')}`);
       downloadFile(`${file.name}_anki.tsv`, lines.join('\n'), 'text/tab-separated-values');
-      showToast('فایل خروجی انکی دانلود شد');
     });
 
-    // Dictionary & Backup
+    // Dictionary Import (Chunked with Progress Bar!) & Backup
     el('openDictManagerBtn').addEventListener('click', () => {
       el('dictTotalCount').textContent = state.dictMap.size;
       el('dictModal').classList.remove('hidden');
     });
     el('closeDictModalBtn').addEventListener('click', () => el('dictModal').classList.add('hidden'));
 
+    async function persistDictMapToChunks() {
+      const entries = Array.from(state.dictMap.entries());
+      const CHUNK_SIZE = 15000;
+      const totalChunks = Math.ceil(entries.length / CHUNK_SIZE);
+      for (let i = 0; i < totalChunks; i++) {
+        const slice = entries.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+        await idbPut('dictChunks', { id: `chunk_${i}`, data: slice });
+        showLoading('در حال ذخیره در حافظه آفلاین...', `بخش ${i + 1} از ${totalChunks}`, Math.round(((i + 1) / totalChunks) * 100));
+        await yieldUI();
+      }
+    }
+
     el('importDictInput').addEventListener('change', async (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const text = await f.text();
-      const bulk = [];
-      if (f.name.endsWith('.json')) {
-        const parsed = JSON.parse(text);
-        if (Array.isArray(parsed)) {
-          parsed.forEach(item => {
-            if (item.word) bulk.push({ word: item.word.toLowerCase().trim(), fa: item.fa || item.meaning || '', en: item.en || '' });
-          });
-        } else {
-          Object.entries(parsed).forEach(([k, v]) => {
-            if (typeof v === 'string') bulk.push({ word: k.toLowerCase().trim(), fa: v, en: '' });
-            else if (v && typeof v === 'object') bulk.push({ word: k.toLowerCase().trim(), fa: v.fa || '', en: v.en || '' });
-          });
-        }
-      } else {
-        text.split(/\r?\n/).forEach(line => {
-          if (!line.trim() || line.startsWith('#')) return;
-          const sep = line.includes('\t') ? '\t' : ',';
-          const parts = line.split(sep);
-          if (parts.length >= 2) {
-            const w = parts[0].replace(/<[^>]+>/g, '').trim().toLowerCase();
-            const m = parts.slice(1).join(' ').replace(/<[^>]+>/g, '').trim();
-            if (w && m) bulk.push({ word: w, fa: m, en: '' });
+      showLoading('در حال خواندن فایل دیکشنری...', f.name, 10);
+      await yieldUI();
+
+      try {
+        const text = await f.text();
+        showLoading('در حال پردازش لغات...', 'لطفاً صبر کنید', 35);
+        await yieldUI();
+
+        let added = 0;
+        if (f.name.endsWith('.json')) {
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) {
+            for (let i = 0; i < parsed.length; i++) {
+              const item = parsed[i];
+              if (item.word) {
+                state.dictMap.set(item.word.toLowerCase().trim(), { fa: item.fa || item.meaning || '', en: item.en || '' });
+                added++;
+              }
+              if (i % 10000 === 0) await yieldUI();
+            }
+          } else {
+            const entries = Object.entries(parsed);
+            for (let i = 0; i < entries.length; i++) {
+              const [k, v] = entries[i];
+              if (typeof v === 'string') state.dictMap.set(k.toLowerCase().trim(), { fa: v, en: '' });
+              else if (v && typeof v === 'object') state.dictMap.set(k.toLowerCase().trim(), { fa: v.fa || '', en: v.en || '' });
+              added++;
+              if (i % 10000 === 0) {
+                showLoading('در حال پردازش لغات...', `${i.toLocaleString()} از ${entries.length.toLocaleString()}`, 35 + Math.round((i / entries.length) * 35));
+                await yieldUI();
+              }
+            }
           }
-        });
-      }
-      if (bulk.length) {
-        bulk.forEach(item => state.dictMap.set(item.word, item));
-        await idbBulkPutDict(bulk);
-        el('dictTotalCount').textContent = state.dictMap.size;
-        showToast(`${bulk.length} لغت به دیکشنری آفلاین اضافه شد!`);
-      } else {
-        showToast('فرمت فایل دیکشنری معتبر نبود');
+        } else {
+          const lines = text.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line.trim() || line.startsWith('#')) continue;
+            const sep = line.includes('\t') ? '\t' : ',';
+            const parts = line.split(sep);
+            if (parts.length >= 2) {
+              const w = parts[0].replace(/<[^>]+>/g, '').trim().toLowerCase();
+              const m = parts.slice(1).join(' ').replace(/<[^>]+>/g, '').trim();
+              if (w && m) { state.dictMap.set(w, { fa: m, en: '' }); added++; }
+            }
+            if (i % 10000 === 0) await yieldUI();
+          }
+        }
+
+        if (added > 0) {
+          await persistDictMapToChunks();
+          el('dictTotalCount').textContent = state.dictMap.size;
+          showToast(`${added.toLocaleString()} لغت اضافه شد!`);
+        } else {
+          showToast('فرمت فایل دیکشنری معتبر نبود');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('خطا در خواندن فایل دیکشنری');
+      } finally {
+        hideLoading();
       }
       e.target.value = '';
     });
 
     el('exportBackupBtn').addEventListener('click', () => {
-      const payload = { version: 2, exportedAt: new Date().toISOString(), files: state.filesMeta };
+      const payload = { version: 3, exportedAt: new Date().toISOString(), files: state.filesMeta };
       downloadFile(`lexiread_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
-      showToast('فایل بکاپ دانلود شد');
     });
 
     el('importBackupInput').addEventListener('change', async (e) => {
       const f = e.target.files[0];
       if (!f) return;
+      showLoading('در حال بازیابی بکاپ...', f.name, 40);
       try {
         const data = JSON.parse(await f.text());
         if (data.files) {
           for (const [id, meta] of Object.entries(data.files)) {
             state.filesMeta[id] = meta;
-            await idbPut('files', meta);
+            await idbPut('filesMeta', meta);
           }
           renderLibraryGrid();
           if (state.currentFileId) renderSavedWordsList();
           applyHighlightsToDOM();
           showToast('بکاپ با موفقیت بازیابی شد');
         }
-      } catch {
-        showToast('فایل بکاپ نامعتبر است');
-      }
+      } catch { showToast('فایل بکاپ نامعتبر است'); }
+      hideLoading();
       e.target.value = '';
     });
 
@@ -2185,30 +2401,19 @@
     const SAMPLE_STORY = `The Quiet Library of Lanterns\n\nIn the old city across the river, there was a quiet library that opened only at night. Every window glowed with gentle light from a single lantern. Young travelers walked through the wooden door to discover ancient stories and secret knowledge.\n\nOne evening, Maya found a small book on a dusty table. She began to read quickly, her curious mind exploring every word. Sometimes she looked up a difficult phrase or remembered a dream from childhood. Before morning came, she wrote down her favorite words in a personal notebook so she would never forget their meaning.`;
     const SAMPLE_TECH = `Understanding Artificial Intelligence\n\nModern software systems use machine learning algorithms to process large amounts of data. Unlike traditional programs, an intelligent model can learn patterns directly from examples and improve its accuracy over time.\n\nWhen humans and machines work together, complex problems become much easier to solve. Building a useful digital tool requires clear focus, simple design, and fast offline memory so anyone can explore information anywhere in the world.`;
 
-    async function openSavedTextFile(fileId) {
-      const f = state.filesMeta[fileId];
-      if (!f) return;
-      state.currentFileId = fileId;
-      state.currentPage = f.lastPage || 1;
-      openReaderUI(f.displayName || f.name);
-      renderTextPages(f.textPages);
-      renderSavedWordsList();
-      updateBookmarkUI();
-      goToPage(state.currentPage);
-    }
-
     async function loadSampleDoc(id, name, displayName, text, grad) {
       if (!state.filesMeta[id]) {
+        const pages = paginateText(text);
         state.filesMeta[id] = {
-          id, name, displayName, ext: 'txt',
+          id, name, displayName, ext: 'txt', isHtml: false,
           coverColor: grad, coverImage: null,
-          bookmarks: [], lastPage: 1, totalPages: 1,
-          words: {}, textPages: paginateText(text),
-          updatedAt: Date.now()
+          bookmarks: [], lastPage: 1, scrollY: 0, totalPages: pages.length,
+          words: {}, updatedAt: Date.now()
         };
+        await idbPut('filesMeta', { ...state.filesMeta[id] });
+        await idbPut('filesContent', { id, pages, isHtml: false });
       }
-      await idbPut('files', { ...state.filesMeta[id] });
-      openSavedTextFile(id);
+      await openSavedFile(id);
     }
 
     el('loadSampleStoryBtn').addEventListener('click', () => loadSampleDoc('sample_story', 'Quiet_Library_Story.txt', 'The Quiet Library of Lanterns', SAMPLE_STORY, COVER_GRADIENTS[0]));
@@ -2222,15 +2427,12 @@
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
 
-    // Init
+    // Fast Non-Blocking Boot
     (async function init() {
       try {
         const savedTheme = localStorage.getItem('lexiread_theme');
@@ -2239,22 +2441,23 @@
         if (savedTypo) state.typography = { ...state.typography, ...JSON.parse(savedTypo) };
       } catch {}
 
+      if (window.lucide) lucide.createIcons();
+
       await openDB();
 
-      const existingDict = await idbGetAll('dictionary');
-      if (existingDict.length === 0) {
-        const seed = Object.entries(STARTER_DICTIONARY).map(([word, val]) => ({ word, fa: val.fa, en: val.en }));
-        await idbBulkPutDict(seed);
-        seed.forEach(item => state.dictMap.set(item.word, item));
-      } else {
-        existingDict.forEach(item => state.dictMap.set(item.word, item));
-      }
-
-      const savedFiles = await idbGetAll('files');
+      // Load file metadata immediately so Library appears instantly
+      const savedFiles = await idbGetAll('filesMeta');
       savedFiles.forEach(f => { state.filesMeta[f.id] = f; });
       renderLibraryGrid();
 
-      lucide.createIcons();
+      // Seed starter dictionary immediately in memory, then load chunks in background
+      Object.entries(STARTER_DICTIONARY).forEach(([k, v]) => state.dictMap.set(k, v));
+      const chunks = await idbGetAll('dictChunks');
+      if (chunks.length > 0) {
+        for (const ch of chunks) {
+          for (const [k, v] of ch.data) state.dictMap.set(k, v);
+        }
+      }
     })();
   </script>
   <script>
