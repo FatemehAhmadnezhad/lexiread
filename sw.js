@@ -1,11 +1,9 @@
-const CACHE_NAME = 'lexiread-v2';
+const CACHE_NAME = 'lexiread-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
-  'https://cdn.tailwindcss.com/3.4.17',
-  'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
