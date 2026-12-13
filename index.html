@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LexiRead — کتاب‌خوان و دیکشنری آفلاین</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-app: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --border-color: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --reader-bg: #ffffff;
+      --reader-text: #1e293b;
+    }
+
+    html[data-theme="dark"] {
+      --bg-app: #0b1120;
+      --bg-surface: #111827;
+      --bg-elevated: #1e293b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --border-color: #1f2937;
+      --accent: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.15);
+      --reader-bg: #0f172a;
+      --reader-text: #e2e8f0;
+    }
+
+    html[data-theme="sepia"] {
+      --bg-app: #f4ecd8;
+      --bg-surface: #fbf5e6;
+      --bg-elevated: #ede2c8;
+      --text-primary: #3b2f23;
+      --text-secondary: #6e5b47;
+      --border-color: #dfd1b4;
+      --accent: #b45309;
+      --accent-soft: rgba(180, 83, 9, 0.12);
+      --reader-bg: #fbf5e6;
+      --reader-text: #2f2419;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Vazirmatn', 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .reader-ltr {
+      font-family: 'Inter', Georgia, serif;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .word-token {
+      cursor: pointer;
+      border-radius: 3px;
+      padding: 0 1px;
+      transition: background-color 0.12s ease;
+    }
+
+    .word-token:hover {
+      background-color: rgba(99, 102, 241, 0.18);
+    }
+
+    .word-token.active-selected {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    /* PDF text layer styling */
+    .pdf-page-wrap {
+      position: relative;
+      margin: 0 auto 16px auto;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      background: #ffffff;
+      overflow: hidden;
+      transition: transform 0.2s ease;
+    }
+
+    .pdf-text-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      opacity: 0.25;
+      line-height: 1;
+      user-select: text;
+    }
+
+    .pdf-text-layer span {
+      color: transparent;
+      position: absolute;
+      white-space: pre;
+      cursor: text;
+      transform-origin: 0% 0%;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+
+    .reader-horizontal {
+      display: flex !important;
+      flex-direction: row !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      scroll-snap-type: x mandatory;
+      gap: 20px;
+      align-items: flex-start;
+    }
+
+    .reader-horizontal .page-block {
+      min-width: 100%;
+      max-width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-align: start;
+      flex-shrink: 0;
+    }
+  </style>
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header class="flex items-center justify-between gap-2 px-3 py-2 border-b shrink-0" style="background: var(--bg-surface); border-color: var(--border-color);">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="goLibraryBtn" title="صفحه کتابخانه و فایل‌های اخیر" class="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0 hover:opacity-90 transition" style="background: var(--accent);">
+        <i data-lucide="library" class="w-4 h-4"></i>
+      </button>
+      <div class="min-w-0">
+        <div class="font-bold text-sm truncate flex items-center gap-1.5">
+          <span>LexiRead</span>
+          <button id="libraryNavPill" class="text-[10px] px-1.5 py-0.5 rounded border font-normal hover:opacity-80" style="background: var(--bg-elevated); border-color: var(--border-color); color: var(--text-secondary);">کتابخانه</button>
+        </div>
+        <div id="headerFileName" class="text-[11px] truncate" style="color: var(--text-secondary);">صفحه کتابخانه</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+      <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 text-white transition hover:opacity-90" style="background: var(--accent);">
+        <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">باز کردن فایل</span>
+        <input id="fileInput" type="file" accept=".txt,.md,.html,.htm,.pdf,.docx,.epub" class="hidden" />
+      </label>
+
+      <button id="openAnkiHubBtn" title="مرور لغات به سبک Anki" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <i data-lucide="brain" class="w-3.5 h-3.5" style="color: var(--accent);"></i>
+        <span class="hidden md:inline">مرور Anki</span>
+      </button>
+
+      <button id="toggleHighlightAllBtn" title="روشن/خاموش کردن همه هایلایت‌ها" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--accent-soft); color: var(--accent);">
+        <i data-lucide="highlighter" class="w-3.5 h-3.5"></i>
+        <span class="hidden lg:inline">هایلایت: روشن</span>
+      </button>
+
+      <button id="openWordListBtn" title="لیست کلمات فایل" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+        <span id="wordCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] text-white" style="background: var(--accent);">0</span>
+      </button>
+
+      <button id="openDictManagerBtn" title="مدیریت دیکشنری و بکاپ" class="p-1.5 rounded-lg border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <i data-lucide="database" class="w-4 h-4"></i>
+      </button>
+
+      <button id="themeToggleBtn" title="تغییر تم (روشن / سپیا / تاریک)" class="p-1.5 rounded-lg border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <i data-lucide="sun-moon" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Fixed Non-Intrusive Top Dictionary Bar -->
+  <section id="dictBar" class="px-3 py-2 border-b shrink-0 transition-colors" style="background: var(--bg-elevated); border-color: var(--border-color);">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[46px]">
+      <div id="dictBarEmpty" class="flex items-center justify-between w-full text-xs" style="color: var(--text-secondary);">
+        <span>روی هر کلمه کلیک کنید یا عبارتی را انتخاب کنید تا معنی آن سریع اینجا نمایش داده شود و به لیست فایل اضافه شود.</span>
+        <span class="hidden sm:inline text-[11px] px-2 py-0.5 rounded" style="background: var(--bg-surface);">آفلاین • حافظه داخلی</span>
+      </div>
+
+      <div id="dictBarContent" class="hidden w-full flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="dictWordTitle" class="font-bold text-sm sm:text-base reader-ltr px-2 py-0.5 rounded" style="background: var(--accent-soft); color: var(--accent);"></span>
+            <span id="dictBaseBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full border" style="border-color: var(--accent); color: var(--accent);"></span>
+            <span id="dictDiffBadge" class="hidden text-[10px] px-2 py-0.5 rounded-full font-medium"></span>
+            <span id="dictLangBadge" class="text-[10px] px-1.5 py-0.5 rounded" style="background: var(--bg-surface); color: var(--text-secondary);"></span>
+            <button id="speakWordBtn" title="تلفظ صوتی" class="p-1 rounded hover:opacity-80" style="background: var(--bg-surface);">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="dictWordToggleHlBtn" class="text-[11px] px-2 py-1 rounded border flex items-center gap-1" style="background: var(--bg-surface); border-color: var(--border-color);">
+              <i data-lucide="highlighter" class="w-3 h-3"></i>
+              <span>هایلایت فعال</span>
+            </button>
+            <button id="dictEditWordBtn" class="text-[11px] px-2 py-1 rounded border flex items-center gap-1" style="background: var(--bg-surface); border-color: var(--border-color);">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+              <span>ویرایش / سختی</span>
+            </button>
+          </div>
+        </div>
+        <div id="dictMeaningArea" class="text-xs sm:text-sm leading-relaxed"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reader Toolbar -->
+  <div id="readerToolbar" class="hidden px-3 py-1.5 border-b flex items-center justify-between gap-2 flex-wrap shrink-0 text-xs" style="background: var(--bg-surface); border-color: var(--border-color);">
+    <div class="flex items-center gap-1.5">
+      <button id="prevPageBtn" class="p-1 rounded border disabled:opacity-40" style="border-color: var(--border-color);" title="صفحه قبل">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+      <span id="pageIndicator" class="px-2 font-medium whitespace-nowrap">صفحه 1 از 1</span>
+      <button id="nextPageBtn" class="p-1 rounded border disabled:opacity-40" style="border-color: var(--border-color);" title="صفحه بعد">
+        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+      </button>
+      <input id="pageSlider" type="range" min="1" max="1" value="1" class="w-20 sm:w-32 accent-indigo-600 cursor-pointer" title="اسلایدر صفحه" />
+    </div>
+
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="bookmarkBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="بوک‌مارک این صفحه">
+        <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">بوک‌مارک</span>
+      </button>
+      <button id="bookmarksListBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="مدیریت بوک‌مارک‌ها">
+        <i data-lucide="book-marked" class="w-3.5 h-3.5"></i>
+        <span id="bookmarkCountBadge">0</span>
+      </button>
+      <button id="typographyBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="تنظیمات فونت و ظاهر متن">
+        <i data-lucide="type" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">ظاهر متن</span>
+      </button>
+      <button id="orientationBtn" class="px-2 py-1 rounded border flex items-center gap-1" style="border-color: var(--border-color);" title="حالت عمودی / افقی">
+        <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
+        <span id="orientationLabel" class="hidden sm:inline">عمودی</span>
+      </button>
+      <button id="rotateBtn" class="p-1 rounded border" style="border-color: var(--border-color);" title="چرخش صفحه (۹۰ درجه)">
+        <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+      </button>
+      <div class="flex items-center border rounded overflow-hidden" style="border-color: var(--border-color);">
+        <button id="zoomOutBtn" class="px-2 py-1 hover:opacity-75" title="کوچک‌نمایی">-</button>
+        <span id="zoomLabel" class="px-1.5 text-[11px]">100%</span>
+        <button id="zoomInBtn" class="px-2 py-1 hover:opacity-75" title="بزرگ‌نمایی">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex overflow-hidden relative">
+    <!-- Library & Reader Container -->
+    <main id="readerContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 transition-all" style="background: var(--reader-bg); color: var(--reader-text);">
+
+      <!-- Dedicated Recent Files / Library Page -->
+      <div id="libraryView" class="max-w-5xl mx-auto flex flex-col gap-6">
+        <div class="rounded-2xl p-5 border flex flex-col sm:flex-row items-center justify-between gap-4" style="background: var(--bg-surface); border-color: var(--border-color);">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shrink-0 shadow" style="background: var(--accent);">
+              <i data-lucide="book-open" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h1 class="text-base sm:text-lg font-bold">کتابخانه و فایل‌های اخیر</h1>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary);">فایل‌های PDF، Word، EPUB، TXT، Markdown و HTML خود را باز کنید یا از نمونه‌های آماده شروع کنید.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button id="loadSampleStoryBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-white shadow transition hover:opacity-90" style="background: var(--accent);">
+              داستان نمونه
+            </button>
+            <button id="loadSampleTechBtn" class="px-3 py-2 rounded-xl text-xs font-medium border transition" style="border-color: var(--border-color); background: var(--bg-elevated);">
+              مقاله علمی نمونه
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-sm flex items-center gap-1.5">
+              <i data-lucide="clock" class="w-4 h-4" style="color: var(--accent);"></i>
+              <span>کتاب‌ها و فایل‌های شما</span>
+            </h2>
+            <span id="libraryCountLabel" class="text-xs" style="color: var(--text-secondary);">0 فایل</span>
+          </div>
+          <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+          <div id="libraryEmptyMsg" class="hidden text-center py-12 rounded-2xl border border-dashed text-xs" style="border-color: var(--border-color); color: var(--text-secondary);">
+            هنوز فایلی باز نکرده‌اید. روی «باز کردن فایل» یا یکی از نمونه‌های بالا کلیک کنید.
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Document Reader View -->
+      <div id="readerContent" class="mx-auto hidden"></div>
+    </main>
+
+    <!-- Slide-over Word List Panel -->
+    <aside id="wordListPanel" class="hidden w-80 sm:w-96 border-r flex flex-col shrink-0 h-full absolute sm:static left-0 top-0 bottom-0 z-30 shadow-2xl sm:shadow-none" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="p-3 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+        <div class="font-bold text-sm flex items-center gap-1.5">
+          <i data-lucide="bookmark-check" class="w-4 h-4" style="color: var(--accent);"></i>
+          <span>لیست کلمات این فایل</span>
+        </div>
+        <button id="closeWordListBtn" class="p-1 rounded hover:opacity-75">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-2.5 border-b flex flex-col gap-2" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <div class="flex gap-1.5">
+          <input id="searchSavedWordsInput" type="text" placeholder="جستجو در کلمات..." class="flex-1 px-2.5 py-1.5 rounded-lg text-xs border outline-none" style="background: var(--bg-surface); border-color: var(--border-color);" />
+          <select id="filterDifficultySelect" class="px-2 py-1.5 rounded-lg text-xs border outline-none" style="background: var(--bg-surface); border-color: var(--border-color);">
+            <option value="0">همه سختی‌ها</option>
+            <option value="1">سختی ۱ (خیلی آسان)</option>
+            <option value="2">سختی ۲ (آسان)</option>
+            <option value="3">سختی ۳ (متوسط)</option>
+            <option value="4">سختی ۴ (سخت)</option>
+            <option value="5">سختی ۵ (خیلی سخت)</option>
+          </select>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="manualWordInput" type="text" placeholder="کلمه جدید" class="w-1/3 px-2 py-1.5 rounded-lg text-xs border outline-none reader-ltr" style="background: var(--bg-surface); border-color: var(--border-color);" />
+          <input id="manualMeaningInput" type="text" placeholder="معنی فارسی یا انگلیسی" class="flex-1 px-2 py-1.5 rounded-lg text-xs border outline-none" style="background: var(--bg-surface); border-color: var(--border-color);" />
+          <button id="manualAddWordBtn" class="px-2.5 py-1.5 rounded-lg text-xs text-white shrink-0" style="background: var(--accent);">+</button>
+        </div>
+      </div>
+
+      <div id="savedWordsList" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2"></div>
+
+      <div class="p-2.5 border-t flex items-center justify-between gap-2 text-xs" style="border-color: var(--border-color); background: var(--bg-elevated);">
+        <button id="reviewCurrentFileBtn" class="flex-1 py-1.5 px-2 rounded-lg text-white font-medium flex items-center justify-center gap-1" style="background: var(--accent);">
+          <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+          <span>مرور Anki این فایل</span>
+        </button>
+        <button id="exportAnkiBtn" class="py-1.5 px-2.5 rounded-lg border font-medium flex items-center justify-center gap-1" style="background: var(--bg-surface); border-color: var(--border-color);" title="خروجی TSV برای Anki">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>TSV</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal: Edit File Cover & Name -->
+  <div id="editFileModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl border shadow-2xl p-4 flex flex-col gap-3" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm">ویرایش نام و کاور فایل</h3>
+        <button id="closeEditFileModalBtn"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-[11px]" style="color: var(--text-secondary);">نام نمایشی کتاب / فایل:</label>
+        <input id="editFileNameInput" type="text" class="px-3 py-2 rounded-lg text-xs border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);" />
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label class="text-[11px]" style="color: var(--text-secondary);">تصویر کاور سفارشی (اختیاری):</label>
+        <label class="cursor-pointer py-2 px-3 rounded-lg border text-center text-xs font-medium hover:opacity-85" style="background: var(--bg-elevated); border-color: var(--border-color);">
+          انتخاب تصویر کاور از دستگاه
+          <input id="editFileCoverInput" type="file" accept="image/*" class="hidden" />
+        </label>
+        <div class="flex items-center gap-2 mt-1">
+          <span class="text-[11px]" style="color: var(--text-secondary);">یا رنگ کاور:</span>
+          <div id="coverPalettePicker" class="flex gap-1.5"></div>
+        </div>
+      </div>
+      <div class="flex justify-between items-center pt-2 border-t" style="border-color: var(--border-color);">
+        <button id="deleteFileBtn" class="px-3 py-1.5 rounded-lg text-xs text-red-500 border border-red-500/30 hover:bg-red-500/10">حذف از کتابخانه</button>
+        <button id="saveEditFileBtn" class="px-4 py-1.5 rounded-lg text-xs text-white font-medium" style="background: var(--accent);">ذخیره</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Typography & Reading Settings -->
+  <div id="typographyModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl border shadow-2xl p-4 flex flex-col gap-3.5 text-xs" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm">تنظیمات ظاهری متن</h3>
+        <button id="closeTypographyModalBtn"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label style="color: var(--text-secondary);">نوع فونت:</label>
+        <select id="typoFontSelect" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);">
+          <option value="'Inter', system-ui, sans-serif">Inter (مدرن و خوانا)</option>
+          <option value="'Merriweather', Georgia, serif">Merriweather (کتابی / Serif)</option>
+          <option value="'Vazirmatn', 'Inter', sans-serif">Vazirmatn (مناسب متن فارسی و انگلیسی)</option>
+          <option value="'JetBrains Mono', monospace">JetBrains Mono (تک‌عرض / کد)</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <div class="flex justify-between"><span>اندازه فونت</span><span id="typoSizeVal">16px</span></div>
+        <input id="typoSizeSlider" type="range" min="12" max="28" value="16" class="accent-indigo-600" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <div class="flex justify-between"><span>فاصله خطوط (Line Height)</span><span id="typoLineVal">1.8</span></div>
+        <input id="typoLineSlider" type="range" min="1.3" max="2.5" step="0.1" value="1.8" class="accent-indigo-600" />
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label style="color: var(--text-secondary);">عرض صفحه و حاشیه:</label>
+        <div class="grid grid-cols-4 gap-1.5" id="typoWidthBtns">
+          <button data-w="580px" class="py-1.5 rounded-lg border">باریک</button>
+          <button data-w="760px" class="py-1.5 rounded-lg border">متوسط</button>
+          <button data-w="960px" class="py-1.5 rounded-lg border">عریض</button>
+          <button data-w="100%" class="py-1.5 rounded-lg border">کامل</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label style="color: var(--text-secondary);">جهت و تراز متن:</label>
+        <div class="grid grid-cols-3 gap-1.5" id="typoAlignBtns">
+          <button data-align="left" data-dir="ltr" class="py-1.5 rounded-lg border">چپ‌چین (EN)</button>
+          <button data-align="justify" data-dir="ltr" class="py-1.5 rounded-lg border">تراز دوطرفه</button>
+          <button data-align="right" data-dir="rtl" class="py-1.5 rounded-lg border">راست‌چین (FA)</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <div class="flex justify-between"><span>فاصله پاراگراف‌ها</span><span id="typoParaVal">16px</span></div>
+        <input id="typoParaSlider" type="range" min="6" max="32" step="2" value="16" class="accent-indigo-600" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bookmarks (Add/Edit/Delete) -->
+  <div id="bookmarksModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl border shadow-2xl p-4 flex flex-col gap-3 max-h-[85vh]" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm">بوک‌مارک‌های این فایل</h3>
+        <button id="closeBookmarksModalBtn"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="bookmarksModalList" class="overflow-y-auto flex flex-col gap-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Word & Difficulty -->
+  <div id="editWordModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl border shadow-2xl p-4 flex flex-col gap-3" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-sm">ویرایش کلمه و درجه سختی</h3>
+        <button id="closeEditModalBtn"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input id="editWordKey" type="text" readonly class="px-3 py-2 rounded-lg text-xs border reader-ltr opacity-75" style="background: var(--bg-elevated); border-color: var(--border-color);" />
+      <textarea id="editWordMeaning" rows="3" class="px-3 py-2 rounded-lg text-xs border outline-none" placeholder="معنی فارسی یا انگلیسی..." style="background: var(--bg-elevated); border-color: var(--border-color);"></textarea>
+      <div class="flex flex-col gap-1">
+        <label class="text-[11px]" style="color: var(--text-secondary);">درجه سختی کلمه (۱: خیلی آسان تا ۵: خیلی سخت):</label>
+        <div id="editWordDiffPicker" class="grid grid-cols-5 gap-1.5 text-xs">
+          <button data-diff="1" class="py-1.5 rounded-lg border font-medium">۱</button>
+          <button data-diff="2" class="py-1.5 rounded-lg border font-medium">۲</button>
+          <button data-diff="3" class="py-1.5 rounded-lg border font-medium">۳</button>
+          <button data-diff="4" class="py-1.5 rounded-lg border font-medium">۴</button>
+          <button data-diff="5" class="py-1.5 rounded-lg border font-medium">۵</button>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="saveEditWordBtn" class="px-4 py-1.5 rounded-lg text-xs text-white font-medium" style="background: var(--accent);">ذخیره تغییرات</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Dictionary Manager & Backup -->
+  <div id="dictModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+        <h2 class="font-bold text-base">دیکشنری آفلاین و پشتیبان‌گیری</h2>
+        <button id="closeDictModalBtn" class="p-1 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto flex flex-col gap-4 text-xs leading-relaxed">
+        <div class="p-3 rounded-xl border" style="background: var(--bg-elevated); border-color: var(--border-color);">
+          <div class="font-bold mb-1">آمار دیکشنری آفلاین فعلی:</div>
+          <div>تعداد کل مدخل‌های آماده در حافظه سریع (IndexedDB): <strong id="dictTotalCount">0</strong> لغت</div>
+        </div>
+
+        <div class="p-3 rounded-xl border flex flex-col gap-2" style="border-color: var(--border-color);">
+          <div class="font-bold text-sm">ورود دیکشنری جدید (JSON یا خروجی Anki TSV/CSV)</div>
+          <p style="color: var(--text-secondary);">فایل خروجی دک انکی (TSV با Tab یا CSV) یا فایل JSON را انتخاب کنید.</p>
+          <label class="cursor-pointer py-2 px-3 rounded-lg text-center font-medium text-white" style="background: var(--accent);">
+            انتخاب فایل دیکشنری (.json / .tsv / .csv / .txt)
+            <input id="importDictInput" type="file" accept=".json,.tsv,.csv,.txt" class="hidden" />
+          </label>
+        </div>
+
+        <div class="p-3 rounded-xl border flex flex-col gap-2" style="border-color: var(--border-color);">
+          <div class="font-bold text-sm">پشتیبان‌گیری و بازیابی کامل (Backup)</div>
+          <p style="color: var(--text-secondary);">تمام فایل‌ها، کاورها، بوک‌مارک‌ها، لغات و آمار مرور Anki را ذخیره یا بازیابی کنید.</p>
+          <div class="flex gap-2">
+            <button id="exportBackupBtn" class="flex-1 py-2 px-3 rounded-lg text-white font-medium" style="background: var(--accent);">دانلود فایل بکاپ (.json)</button>
+            <label class="flex-1 py-2 px-3 rounded-lg border text-center font-medium cursor-pointer" style="border-color: var(--border-color); background: var(--bg-elevated);">
+              بازیابی بکاپ
+              <input id="importBackupInput" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Anki Spaced Repetition Hub (Setup + Review) -->
+  <div id="ankiModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]" style="background: var(--bg-surface); border-color: var(--border-color);">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+        <div class="font-bold text-sm flex items-center gap-1.5">
+          <i data-lucide="brain" class="w-4 h-4" style="color: var(--accent);"></i>
+          <span>مرور هوشمند لغات (Anki SM-2)</span>
+        </div>
+        <button id="closeAnkiModalBtn" class="p-1 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <!-- Setup View -->
+      <div id="ankiSetupView" class="p-4 overflow-y-auto flex flex-col gap-3.5 text-xs">
+        <div>
+          <div class="font-bold mb-1.5 flex items-center justify-between">
+            <span>انتخاب فایل‌ها برای ترکیب و مرور:</span>
+            <button id="ankiSelectAllFilesBtn" class="text-[11px]" style="color: var(--accent);">انتخاب همه</button>
+          </div>
+          <div id="ankiFilesChecklist" class="max-h-36 overflow-y-auto flex flex-col gap-1.5 p-2 rounded-xl border" style="background: var(--bg-elevated); border-color: var(--border-color);"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <label style="color: var(--text-secondary);">حالت انتخاب کارت‌ها:</label>
+            <select id="ankiModeSelect" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);">
+              <option value="due">فقط کارت‌های موعد مرور (Due)</option>
+              <option value="all">همه کلمات انتخاب‌شده</option>
+              <option value="hard">فقط کلمات سخت (سختی ۴ و ۵)</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label style="color: var(--text-secondary);">ترتیب نمایش:</label>
+            <select id="ankiOrderSelect" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);">
+              <option value="random">تصادفی (قاطی)</option>
+              <option value="hardest">سخت‌ترین‌ها اول</option>
+              <option value="newest">جدیدترین‌ها اول</option>
+              <option value="due">زودترین موعد مرور</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label style="color: var(--text-secondary);">جهت کارت:</label>
+            <select id="ankiDirSelect" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);">
+              <option value="w2m">کلمه ← معنی</option>
+              <option value="m2w">معنی ← کلمه</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label style="color: var(--text-secondary);">سقف تعداد کارت در جلسه:</label>
+            <input id="ankiLimitInput" type="number" min="1" max="500" value="30" class="px-2.5 py-2 rounded-lg border outline-none" style="background: var(--bg-elevated); border-color: var(--border-color);" />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="ankiAutoSpeakCheck" type="checkbox" checked class="accent-indigo-600" />
+          <span>پخش خودکار تلفظ صوتی هنگام نمایش کلمه</span>
+        </label>
+
+        <button id="startAnkiSessionBtn" class="w-full py-2.5 rounded-xl text-white font-bold text-sm shadow hover:opacity-90" style="background: var(--accent);">
+          شروع جلسه مرور
+        </button>
+      </div>
+
+      <!-- Active Review View -->
+      <div id="ankiReviewView" class="hidden p-4 flex flex-col gap-4">
+        <div class="flex items-center justify-between text-xs" style="color: var(--text-secondary);">
+          <span id="ankiProgressLabel">1 / 10</span>
+          <span id="ankiSourceFileLabel" class="truncate max-w-[180px]"></span>
+          <button id="ankiBackToSetupBtn" class="underline">تنظیمات</button>
+        </div>
+
+        <div id="ankiCardBox" class="py-10 px-5 rounded-2xl border cursor-pointer select-none text-center transition" style="background: var(--bg-elevated); border-color: var(--border-color);">
+          <div id="ankiCardDiffTag" class="inline-block text-[10px] px-2 py-0.5 rounded-full mb-3"></div>
+          <div id="ankiCardFront" class="text-2xl font-bold mb-2"></div>
+          <div id="ankiCardBack" class="hidden text-sm mt-4 pt-4 border-t leading-relaxed" style="border-color: var(--border-color); color: var(--text-secondary);"></div>
+          <div id="ankiTapHint" class="text-[11px] mt-3" style="color: var(--text-secondary);">برای دیدن پاسخ کلیک کنید</div>
+        </div>
+
+        <div class="flex justify-center">
+          <button id="ankiSpeakCardBtn" class="px-3 py-1.5 rounded-lg border text-xs flex items-center gap-1.5" style="border-color: var(--border-color); background: var(--bg-elevated);">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+            <span>تلفظ</span>
+          </button>
+        </div>
+
+        <div id="ankiShowAnswerWrap">
+          <button id="ankiRevealBtn" class="w-full py-2.5 rounded-xl text-white font-bold text-xs" style="background: var(--accent);">نمایش پاسخ</button>
+        </div>
+
+        <div id="ankiRatingBtns" class="hidden grid grid-cols-4 gap-2 text-xs">
+          <button data-q="1" class="py-2 px-1 rounded-xl border border-red-500/40 bg-red-500/10 text-red-500 font-medium flex flex-col items-center">
+            <span>دوباره</span>
+            <span id="intPreview1" class="text-[10px] opacity-80 mt-0.5">۱۰ دقیقه</span>
+          </button>
+          <button data-q="2" class="py-2 px-1 rounded-xl border border-orange-500/40 bg-orange-500/10 text-orange-500 font-medium flex flex-col items-center">
+            <span>سخت</span>
+            <span id="intPreview2" class="text-[10px] opacity-80 mt-0.5">۱۲ ساعت</span>
+          </button>
+          <button data-q="3" class="py-2 px-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 font-medium flex flex-col items-center">
+            <span>خوب</span>
+            <span id="intPreview3" class="text-[10px] opacity-80 mt-0.5">۱ روز</span>
+          </button>
+          <button data-q="4" class="py-2 px-1 rounded-xl border border-blue-500/40 bg-blue-500/10 text-blue-500 font-medium flex flex-col items-center">
+            <span>آسان</span>
+            <span id="intPreview4" class="text-[10px] opacity-80 mt-0.5">۴ روز</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-medium text-white shadow-lg" style="background: #0f172a;"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const HIGHLIGHT_COLORS = [
+      'rgba(250, 204, 21, 0.38)',
+      'rgba(52, 211, 153, 0.35)',
+      'rgba(96, 165, 250, 0.35)',
+      'rgba(244, 114, 182, 0.32)',
+      'rgba(167, 139, 250, 0.35)',
+      'rgba(251, 146, 60, 0.35)',
+      'rgba(45, 212, 191, 0.35)',
+    ];
+
+    const COVER_GRADIENTS = [
+      'linear-gradient(135deg, #4f46e5, #7c3aed)',
+      'linear-gradient(135deg, #0284c7, #0d9488)',
+      'linear-gradient(135deg, #d97706, #dc2626)',
+      'linear-gradient(135deg, #059669, #10b981)',
+      'linear-gradient(135deg, #db2777, #9333ea)',
+      'linear-gradient(135deg, #334155, #0f172a)',
+    ];
+
+    const DIFF_LABELS = {
+      1: { text: 'خیلی آسان', bg: 'rgba(16,185,129,0.15)', color: '#10b981' },
+      2: { text: 'آسان', bg: 'rgba(59,130,246,0.15)', color: '#3b82f6' },
+      3: { text: 'متوسط', bg: 'rgba(245,158,11,0.15)', color: '#f59e0b' },
+      4: { text: 'سخت', bg: 'rgba(249,115,22,0.15)', color: '#f97316' },
+      5: { text: 'خیلی سخت', bg: 'rgba(239,68,68,0.15)', color: '#ef4444' },
+    };
+
+    const STARTER_DICTIONARY = {
+      "hello": { fa: "سلام، درود", en: "greeting" },
+      "world": { fa: "جهان، دنیا", en: "earth, globe" },
+      "book": { fa: "کتاب، رزرو کردن", en: "written work" },
+      "read": { fa: "خواندن، مطالعه کردن", en: "look at and comprehend text" },
+      "reading": { fa: "مطالعه، خواندن", en: "the action of reading" },
+      "story": { fa: "داستان، حکایت", en: "narrative, tale" },
+      "morning": { fa: "صبح، بامداد", en: "early part of the day" },
+      "light": { fa: "نور، روشن، سبک", en: "illumination; not heavy" },
+      "dark": { fa: "تاریک، تیره، مبهم", en: "without light" },
+      "quiet": { fa: "آرام، ساکت، بی‌صدا", en: "making little or no noise" },
+      "library": { fa: "کتابخانه", en: "collection of books" },
+      "knowledge": { fa: "دانش، آگاهی، معرفت", en: "facts and understanding" },
+      "learn": { fa: "یاد گرفتن، آموختن", en: "acquire knowledge" },
+      "language": { fa: "زبان، گویش", en: "system of communication" },
+      "word": { fa: "کلمه، واژه", en: "unit of language" },
+      "meaning": { fa: "معنی، مفهوم، مقصود", en: "what is meant by a word" },
+      "fast": { fa: "سریع، تند", en: "moving quickly" },
+      "simple": { fa: "ساده، بی‌آلایش", en: "easily understood" },
+      "memory": { fa: "حافظه، خاطره، یاد", en: "faculty of storing information" },
+      "search": { fa: "جستجو، گشتن", en: "try to find something" },
+      "find": { fa: "پیدا کردن، یافتن", en: "discover or locate" },
+      "save": { fa: "ذخیره کردن، نجات دادن", en: "keep safe; store" },
+      "open": { fa: "باز کردن، گشودن", en: "not closed" },
+      "file": { fa: "فایل، پرونده", en: "stored digital document" },
+      "page": { fa: "صفحه، برگ", en: "one side of a sheet" },
+      "time": { fa: "زمان، وقت، دفعه", en: "measured duration" },
+      "mind": { fa: "ذهن، فکر", en: "seat of thought" },
+      "think": { fa: "فکر کردن، اندیشیدن", en: "direct one's mind" },
+      "create": { fa: "ساختن، خلق کردن", en: "bring into existence" },
+      "build": { fa: "ساختن، بنا کردن", en: "construct" },
+      "future": { fa: "آینده، آتی", en: "time yet to come" },
+      "science": { fa: "علم، دانش", en: "systematic study" },
+      "technology": { fa: "فناوری، تکنولوژی", en: "applied science" },
+      "artificial": { fa: "مصنوعی، ساختگی", en: "made by humans" },
+      "intelligence": { fa: "هوش، ذکاوت", en: "ability to learn" },
+      "system": { fa: "سامانه، سیستم، نظام", en: "set of connected things" },
+      "process": { fa: "فرآیند، پردازش", en: "series of actions" },
+      "data": { fa: "داده، اطلاعات", en: "facts and statistics" },
+      "human": { fa: "انسان، بشری", en: "relating to people" },
+      "machine": { fa: "ماشین، دستگاه", en: "mechanical device" },
+      "model": { fa: "الگو، مدل، نمونه", en: "representation" },
+      "network": { fa: "شبکه", en: "interconnected group" },
+      "understand": { fa: "فهمیدن، درک کردن", en: "perceive meaning" },
+      "important": { fa: "مهم، بااهمیت", en: "of great significance" },
+      "change": { fa: "تغییر، دگرگونی", en: "make different" },
+      "grow": { fa: "رشد کردن، بزرگ شدن", en: "increase in size" },
+      "begin": { fa: "شروع کردن، آغاز شدن", en: "start" },
+      "walk": { fa: "راه رفتن، قدم زدن", en: "move by feet" },
+      "write": { fa: "نوشتن، نگاشتن", en: "mark letters" },
+      "speak": { fa: "صحبت کردن", en: "say words aloud" },
+      "listen": { fa: "گوش دادن", en: "give attention to sound" },
+      "see": { fa: "دیدن، مشاهده کردن", en: "perceive with eyes" },
+      "go": { fa: "رفتن، حرکت کردن", en: "move from place to place" },
+      "come": { fa: "آمدن، رسیدن", en: "move toward" },
+      "make": { fa: "ساختن، درست کردن", en: "form or produce" },
+      "take": { fa: "گرفتن، بردن", en: "lay hold of" },
+      "give": { fa: "دادن، بخشیدن", en: "transfer possession" },
+      "use": { fa: "استفاده کردن", en: "employ for a purpose" },
+      "work": { fa: "کار، فعالیت", en: "activity involving effort" },
+      "life": { fa: "زندگی، حیات", en: "existence" },
+      "way": { fa: "راه، روش، مسیر", en: "method or path" },
+      "day": { fa: "روز", en: "24-hour period" },
+      "night": { fa: "شب", en: "period of darkness" },
+      "city": { fa: "شهر", en: "large town" },
+      "river": { fa: "رودخانه، رود", en: "stream of water" },
+      "dream": { fa: "رؤیا، خواب، آرزو", en: "aspiration" },
+      "focus": { fa: "تمرکز، کانون", en: "center of interest" },
+      "clear": { fa: "واضح، شفاف", en: "easy to perceive" },
+      "complex": { fa: "پیچیده", en: "many connected parts" },
+      "easy": { fa: "آسان، راحت", en: "without great effort" },
+      "curious": { fa: "کنجکاو", en: "eager to know" },
+      "discover": { fa: "کشف کردن", en: "find unexpectedly" },
+      "explore": { fa: "کاوش کردن", en: "travel to learn" },
+      "window": { fa: "پنجره", en: "opening in a wall" },
+      "door": { fa: "در، درب", en: "hinged barrier" },
+      "secret": { fa: "راز، پنهان", en: "kept hidden" },
+      "old": { fa: "قدیمی، پیر", en: "lived long" },
+      "small": { fa: "کوچک، اندک", en: "limited size" },
+      "quickly": { fa: "به‌سرعت، تند", en: "at a fast speed" },
+      "modern": { fa: "مدرن، امروزی", en: "present time" },
+      "ancient": { fa: "باستانی، کهن", en: "very distant past" },
+      "algorithm": { fa: "الگوریتم", en: "step-by-step procedure" },
+      "software": { fa: "نرم‌افزار", en: "computer programs" },
+      "pattern": { fa: "الگو، طرح", en: "regular form" },
+      "accuracy": { fa: "دقت، صحت", en: "being correct" },
+      "improve": { fa: "بهبود بخشیدن", en: "become better" },
+      "example": { fa: "مثال، نمونه", en: "characteristic item" },
+      "problem": { fa: "مسئله، مشکل", en: "needing solution" },
+      "digital": { fa: "دیجیتال، رقمی", en: "computer technology" },
+      "offline": { fa: "آفلاین، برون‌خط", en: "without internet" },
+      "remember": { fa: "به خاطر آوردن", en: "bring to mind" },
+      "forget": { fa: "فراموش کردن", en: "fail to remember" },
+      "lantern": { fa: "فانوس", en: "lamp with case" },
+      "gentle": { fa: "ملایم، آرام", en: "mild behavior" },
+      "across": { fa: "در سراسر، آن طرف", en: "from side to side" },
+      "through": { fa: "از میان، از طریق", en: "in one side and out" },
+      "every": { fa: "هر، تمام", en: "all members" },
+      "different": { fa: "متفاوت، گوناگون", en: "not the same" },
+      "useful": { fa: "مفید، سودمند", en: "practical purpose" },
+      "look up": { fa: "جستجو کردن (در دیکشنری)", en: "search for info" }
+    };
+
+    const IRREGULAR_MAP = {
+      "went": "go", "gone": "go", "going": "go", "goes": "go",
+      "saw": "see", "seen": "see", "seeing": "see", "sees": "see",
+      "made": "make", "making": "make", "makes": "make",
+      "took": "take", "taken": "take", "taking": "take", "takes": "take",
+      "gave": "give", "given": "give", "giving": "give", "gives": "give",
+      "wrote": "write", "written": "write", "writing": "write", "writes": "write",
+      "spoke": "speak", "spoken": "speak", "speaking": "speak", "speaks": "speak",
+      "thought": "think", "thinking": "think", "thinks": "think",
+      "found": "find", "finding": "find", "finds": "find",
+      "grew": "grow", "grown": "grow", "growing": "grow", "grows": "grow",
+      "began": "begin", "begun": "begin", "beginning": "begin", "begins": "begin",
+      "came": "come", "coming": "come", "comes": "come",
+      "knew": "know", "known": "know", "knowing": "know",
+      "understood": "understand", "understanding": "understand",
+      "forgot": "forget", "forgotten": "forget", "forgetting": "forget",
+      "better": "good", "best": "good", "worse": "bad", "worst": "bad"
+    };
+
+    const DB_NAME = 'LexiReadDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('dictionary')) d.createObjectStore('dictionary', { keyPath: 'word' });
+          if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id' });
+        };
+        req.onsuccess = () => { db = req.result; resolve(db); };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGetAll(storeName) {
+      return new Promise((resolve) => {
+        if (!db) return resolve([]);
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    function idbPut(storeName, item) {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    function idbDelete(storeName, key) {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    function idbBulkPutDict(entries) {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const tx = db.transaction('dictionary', 'readwrite');
+        const store = tx.objectStore('dictionary');
+        for (const item of entries) store.put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    const state = {
+      dictMap: new Map(),
+      filesMeta: {},
+      currentFileId: null,
+      pdfDoc: null,
+      currentPage: 1,
+      totalPages: 1,
+      zoom: 1.0,
+      rotation: 0,
+      orientation: 'vertical',
+      highlightAll: true,
+      theme: 'light',
+      activeWord: null,
+      editingFileId: null,
+      editingWordDiff: 1,
+      typography: {
+        font: "'Inter', system-ui, sans-serif",
+        size: 16,
+        lineHeight: 1.8,
+        maxWidth: '760px',
+        align: 'left',
+        dir: 'ltr',
+        paraGap: 16
+      },
+      ankiSession: {
+        cards: [],
+        index: 0,
+        dir: 'w2m',
+        autoSpeak: true
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = el('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    // Theme
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      try { localStorage.setItem('lexiread_theme', theme); } catch {}
+    }
+
+    el('themeToggleBtn').addEventListener('click', () => {
+      const order = ['light', 'sepia', 'dark'];
+      const next = order[(order.indexOf(state.theme) + 1) % order.length];
+      applyTheme(next);
+      const names = { light: 'تم روشن', sepia: 'تم سپیا (مطالعه)', dark: 'تم تاریک' };
+      showToast(names[next]);
+    });
+
+    // View Switching: Library vs Reader
+    function showLibraryView() {
+      state.currentFileId = null;
+      state.pdfDoc = null;
+      el('readerToolbar').classList.add('hidden');
+      el('readerContent').classList.add('hidden');
+      el('libraryView').classList.remove('hidden');
+      el('headerFileName').textContent = 'صفحه کتابخانه';
+      el('wordCountBadge').textContent = '0';
+      renderLibraryGrid();
+    }
+
+    el('goLibraryBtn').addEventListener('click', showLibraryView);
+    el('libraryNavPill').addEventListener('click', showLibraryView);
+
+    // Typography Engine
+    function saveTypography() {
+      try { localStorage.setItem('lexiread_typo', JSON.stringify(state.typography)); } catch {}
+    }
+
+    function applyTypographyToReader() {
+      const t = state.typography;
+      const rc = el('readerContent');
+      if (!state.pdfDoc) {
+        rc.style.maxWidth = t.maxWidth;
+        rc.style.fontFamily = t.font;
+        rc.style.direction = t.dir;
+        rc.style.textAlign = t.align;
+      }
+      document.querySelectorAll('.text-page-body p').forEach(p => {
+        p.style.fontSize = `${Math.round(t.size * state.zoom)}px`;
+        p.style.lineHeight = t.lineHeight;
+        p.style.marginBottom = `${t.paraGap}px`;
+      });
+    }
+
+    el('typographyBtn').addEventListener('click', () => {
+      const t = state.typography;
+      el('typoFontSelect').value = t.font;
+      el('typoSizeSlider').value = t.size;
+      el('typoSizeVal').textContent = `${t.size}px`;
+      el('typoLineSlider').value = t.lineHeight;
+      el('typoLineVal').textContent = t.lineHeight;
+      el('typoParaSlider').value = t.paraGap;
+      el('typoParaVal').textContent = `${t.paraGap}px`;
+      syncTypoButtons();
+      el('typographyModal').classList.remove('hidden');
+    });
+
+    function syncTypoButtons() {
+      el('typoWidthBtns').querySelectorAll('button').forEach(b => {
+        const active = b.dataset.w === state.typography.maxWidth;
+        b.style.background = active ? 'var(--accent-soft)' : 'var(--bg-elevated)';
+        b.style.color = active ? 'var(--accent)' : '';
+        b.style.borderColor = active ? 'var(--accent)' : 'var(--border-color)';
+      });
+      el('typoAlignBtns').querySelectorAll('button').forEach(b => {
+        const active = b.dataset.align === state.typography.align;
+        b.style.background = active ? 'var(--accent-soft)' : 'var(--bg-elevated)';
+        b.style.color = active ? 'var(--accent)' : '';
+        b.style.borderColor = active ? 'var(--accent)' : 'var(--border-color)';
+      });
+    }
+
+    el('closeTypographyModalBtn').addEventListener('click', () => el('typographyModal').classList.add('hidden'));
+    el('typoFontSelect').addEventListener('change', (e) => {
+      state.typography.font = e.target.value;
+      saveTypography(); applyTypographyToReader();
+    });
+    el('typoSizeSlider').addEventListener('input', (e) => {
+      state.typography.size = Number(e.target.value);
+      el('typoSizeVal').textContent = `${state.typography.size}px`;
+      saveTypography(); applyTypographyToReader();
+    });
+    el('typoLineSlider').addEventListener('input', (e) => {
+      state.typography.lineHeight = Number(e.target.value);
+      el('typoLineVal').textContent = state.typography.lineHeight;
+      saveTypography(); applyTypographyToReader();
+    });
+    el('typoParaSlider').addEventListener('input', (e) => {
+      state.typography.paraGap = Number(e.target.value);
+      el('typoParaVal').textContent = `${state.typography.paraGap}px`;
+      saveTypography(); applyTypographyToReader();
+    });
+    el('typoWidthBtns').querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        state.typography.maxWidth = b.dataset.w;
+        saveTypography(); syncTypoButtons(); applyTypographyToReader();
+      };
+    });
+    el('typoAlignBtns').querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        state.typography.align = b.dataset.align;
+        state.typography.dir = b.dataset.dir;
+        saveTypography(); syncTypoButtons(); applyTypographyToReader();
+      };
+    });
+
+    // Lemmatizer
+    function getBaseCandidates(word) {
+      const w = word.toLowerCase();
+      const candidates = [];
+      if (IRREGULAR_MAP[w]) candidates.push(IRREGULAR_MAP[w]);
+      if (w.endsWith('ies') && w.length > 4) candidates.push(w.slice(0, -3) + 'y');
+      if (w.endsWith('es') && w.length > 3) candidates.push(w.slice(0, -2));
+      if (w.endsWith('s') && w.length > 2) candidates.push(w.slice(0, -1));
+      if (w.endsWith('ied') && w.length > 4) candidates.push(w.slice(0, -3) + 'y');
+      if (w.endsWith('ed') && w.length > 3) {
+        candidates.push(w.slice(0, -2));
+        candidates.push(w.slice(0, -1));
+      }
+      if (w.endsWith('ing') && w.length > 4) {
+        const stem = w.slice(0, -3);
+        candidates.push(stem);
+        candidates.push(stem + 'e');
+        if (stem.length >= 2 && stem[stem.length - 1] === stem[stem.length - 2]) candidates.push(stem.slice(0, -1));
+      }
+      if (w.endsWith('ly') && w.length > 3) candidates.push(w.slice(0, -2));
+      if (w.endsWith('er') && w.length > 3) { candidates.push(w.slice(0, -2)); candidates.push(w.slice(0, -1)); }
+      if (w.endsWith('est') && w.length > 4) { candidates.push(w.slice(0, -3)); candidates.push(w.slice(0, -2)); }
+      return [...new Set(candidates)];
+    }
+
+    function lookupSingleWord(rawWord) {
+      const clean = rawWord.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
+      if (!clean) return null;
+      if (state.dictMap.has(clean)) {
+        const entry = state.dictMap.get(clean);
+        return { query: clean, base: null, fa: entry.fa || '', en: entry.en || '', found: true };
+      }
+      for (const b of getBaseCandidates(clean)) {
+        if (state.dictMap.has(b)) {
+          const entry = state.dictMap.get(b);
+          return { query: clean, base: b, fa: entry.fa || '', en: entry.en || '', found: true };
+        }
+      }
+      return { query: clean, base: null, fa: '', en: '', found: false };
+    }
+
+    function formatMeaningText(res) {
+      if (!res || !res.found) return 'معنی در دیکشنری آفلاین پیدا نشد (قابل ویرایش)';
+      if (res.fa && res.fa.trim()) return res.fa;
+      if (res.en && res.en.trim()) return `[EN] ${res.en}`;
+      return 'بدون توضیح';
+    }
+
+    // Handle Selection + Auto-Difficulty Escalation
+    function handleWordOrPhraseSelect(rawText) {
+      const cleaned = rawText.trim().replace(/\s+/g, ' ');
+      if (!cleaned) return;
+      const words = cleaned.match(/[a-zA-Z]+(?:'[a-zA-Z]+)?/g);
+      if (!words || words.length === 0) return;
+
+      el('dictBarEmpty').classList.add('hidden');
+      el('dictBarContent').classList.remove('hidden');
+
+      if (words.length === 1) {
+        const res = lookupSingleWord(words[0]);
+        if (!res) return;
+        const meaning = formatMeaningText(res);
+        state.activeWord = res.query;
+
+        el('dictWordTitle').textContent = res.query;
+        if (res.base) {
+          el('dictBaseBadge').textContent = `شکل پایه: ${res.base}`;
+          el('dictBaseBadge').classList.remove('hidden');
+        } else {
+          el('dictBaseBadge').classList.add('hidden');
+        }
+        el('dictLangBadge').textContent = res.fa ? 'فارسی' : (res.en ? 'انگلیسی' : 'ثبت نشده');
+        el('dictMeaningArea').textContent = meaning;
+
+        autoSaveOrEscalateWord(res.query, meaning);
+        updateDictBarStatus(res.query);
+      } else {
+        const phraseKey = words.join(' ').toLowerCase();
+        state.activeWord = phraseKey;
+        el('dictWordTitle').textContent = phraseKey;
+        el('dictBaseBadge').classList.add('hidden');
+
+        const exactPhrase = state.dictMap.get(phraseKey);
+        let html = '';
+        if (exactPhrase && (exactPhrase.fa || exactPhrase.en)) {
+          const m = formatMeaningText({ found: true, ...exactPhrase });
+          el('dictLangBadge').textContent = 'عبارت';
+          html += `<div class="font-semibold mb-1">${escapeHtml(m)}</div>`;
+          autoSaveOrEscalateWord(phraseKey, m);
+        } else {
+          el('dictLangBadge').textContent = `${words.length} کلمه`;
+        }
+
+        const parts = [];
+        for (const w of words.slice(0, 8)) {
+          const r = lookupSingleWord(w);
+          if (!r) continue;
+          const m = r.found ? (r.fa || `[EN] ${r.en}`) : '؟';
+          const baseNote = r.base ? ` (${r.base})` : '';
+          parts.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px]" style="background: var(--bg-surface); border-color: var(--border-color);"><strong class="reader-ltr">${escapeHtml(r.query)}${escapeHtml(baseNote)}:</strong> <span>${escapeHtml(m)}</span></span>`);
+        }
+        html += `<div class="flex flex-wrap gap-1.5">${parts.join('')}</div>`;
+        el('dictMeaningArea').innerHTML = html;
+
+        if (!exactPhrase) {
+          const summaryMeaning = words.slice(0, 5).map(w => {
+            const r = lookupSingleWord(w);
+            return r && r.found ? (r.fa || r.en) : w;
+          }).join(' + ');
+          autoSaveOrEscalateWord(phraseKey, summaryMeaning);
+        }
+        updateDictBarStatus(phraseKey);
+      }
+    }
+
+    function autoSaveOrEscalateWord(wordKey, meaning) {
+      const file = getCurrentFile();
+      if (!file) return;
+      if (!file.words) file.words = {};
+
+      if (!file.words[wordKey]) {
+        const colorIdx = Object.keys(file.words).length % HIGHLIGHT_COLORS.length;
+        file.words[wordKey] = {
+          word: wordKey,
+          meaning: meaning,
+          color: HIGHLIGHT_COLORS[colorIdx],
+          active: true,
+          addedAt: Date.now(),
+          lookupCount: 1,
+          difficulty: 1,
+          // Anki SM-2 fields
+          ease: 2.5,
+          interval: 0,
+          reps: 0,
+          dueAt: Date.now()
+        };
+      } else {
+        // Repeatedly selected in the file -> auto-escalate difficulty!
+        const entry = file.words[wordKey];
+        entry.lookupCount = (entry.lookupCount || 1) + 1;
+        const curDiff = entry.difficulty || 1;
+        if (curDiff < 5) {
+          entry.difficulty = curDiff + 1;
+          showToast(`تکرار کلمه "${wordKey}" — سختی به ${entry.difficulty} افزایش یافت`);
+        }
+      }
+      saveCurrentFileMeta();
+      renderSavedWordsList();
+      applyHighlightsToDOM();
+    }
+
+    function updateDictBarStatus(wordKey) {
+      const file = getCurrentFile();
+      const entry = file && file.words ? file.words[wordKey] : null;
+      const btn = el('dictWordToggleHlBtn');
+      const diffBadge = el('dictDiffBadge');
+
+      if (entry) {
+        const d = entry.difficulty || 1;
+        const info = DIFF_LABELS[d];
+        diffBadge.textContent = `سختی ${d}: ${info.text}`;
+        diffBadge.style.background = info.bg;
+        diffBadge.style.color = info.color;
+        diffBadge.classList.remove('hidden');
+
+        btn.classList.remove('hidden');
+        btn.innerHTML = entry.active
+          ? `<i data-lucide="eye" class="w-3 h-3"></i><span>هایلایت فعال</span>`
+          : `<i data-lucide="eye-off" class="w-3 h-3"></i><span>هایلایت خاموش</span>`;
+        lucide.createIcons();
+      } else {
+        diffBadge.classList.add('hidden');
+        btn.classList.add('hidden');
+      }
+    }
+
+    function getCurrentFile() {
+      return state.currentFileId ? state.filesMeta[state.currentFileId] : null;
+    }
+
+    async function saveCurrentFileMeta() {
+      const file = getCurrentFile();
+      if (!file) return;
+      file.updatedAt = Date.now();
+      await idbPut('files', { ...file });
+    }
+
+    // Highlight Engine
+    function applyHighlightsToDOM() {
+      const file = getCurrentFile();
+      const wordsMap = (file && file.words) ? file.words : {};
+
+      document.querySelectorAll('.word-token').forEach(span => {
+        const w = span.dataset.word;
+        const entry = wordsMap[w];
+        if (state.highlightAll && entry && entry.active) {
+          span.style.backgroundColor = entry.color;
+          span.style.borderBottom = '2px solid rgba(79,70,229,0.45)';
+        } else {
+          span.style.backgroundColor = '';
+          span.style.borderBottom = '';
+        }
+      });
+
+      document.querySelectorAll('.pdf-text-layer span').forEach(span => {
+        const txt = (span.textContent || '').toLowerCase();
+        let matchedColor = '';
+        if (state.highlightAll) {
+          for (const key in wordsMap) {
+            const entry = wordsMap[key];
+            if (entry.active && key.length > 1 && txt.includes(key)) {
+              matchedColor = entry.color;
+              break;
+            }
+          }
+        }
+        span.style.backgroundColor = matchedColor;
+      });
+    }
+
+    el('toggleHighlightAllBtn').addEventListener('click', () => {
+      state.highlightAll = !state.highlightAll;
+      const btn = el('toggleHighlightAllBtn');
+      if (state.highlightAll) {
+        btn.style.background = 'var(--accent-soft)';
+        btn.style.color = 'var(--accent)';
+        btn.querySelector('span').textContent = 'هایلایت: روشن';
+      } else {
+        btn.style.background = 'var(--bg-elevated)';
+        btn.style.color = 'var(--text-secondary)';
+        btn.querySelector('span').textContent = 'هایلایت: خاموش';
+      }
+      applyHighlightsToDOM();
+    });
+
+    el('dictWordToggleHlBtn').addEventListener('click', () => {
+      const file = getCurrentFile();
+      if (!file || !state.activeWord || !file.words[state.activeWord]) return;
+      file.words[state.activeWord].active = !file.words[state.activeWord].active;
+      saveCurrentFileMeta();
+      updateDictBarStatus(state.activeWord);
+      renderSavedWordsList();
+      applyHighlightsToDOM();
+    });
+
+    el('speakWordBtn').addEventListener('click', () => speakText(state.activeWord));
+
+    function speakText(text) {
+      if (!text || !('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    }
+
+    function tokenizeTextToHTML(text) {
+      const paragraphs = text.split(/\n{2,}/);
+      return paragraphs.map(p => {
+        const escaped = escapeHtml(p.trim());
+        const tokenized = escaped.replace(/([a-zA-Z]+(?:'[a-zA-Z]+)?)/g, (m) => {
+          return `<span class="word-token" data-word="${m.toLowerCase()}">${m}</span>`;
+        }).replace(/\n/g, '<br/>');
+        return `<p>${tokenized}</p>`;
+      }).join('');
+    }
+
+    function paginateText(fullText, chunkSize = 1800) {
+      const paragraphs = fullText.split(/\n{2,}/);
+      const pages = [];
+      let current = '';
+      for (const p of paragraphs) {
+        if ((current.length + p.length) > chunkSize && current.length > 0) {
+          pages.push(current);
+          current = p;
+        } else {
+          current += (current ? '\n\n' : '') + p;
+        }
+      }
+      if (current) pages.push(current);
+      return pages.length ? pages : [''];
+    }
+
+    function renderTextPages(pages) {
+      state.pdfDoc = null;
+      state.totalPages = pages.length;
+      const container = el('readerContent');
+      container.innerHTML = '';
+      container.className = `mx-auto ${state.orientation === 'horizontal' ? 'reader-horizontal h-full' : ''}`;
+
+      pages.forEach((pageContent, idx) => {
+        const pageDiv = document.createElement('div');
+        pageDiv.className = 'page-block p-5 sm:p-7 rounded-2xl mb-4 border';
+        pageDiv.style.background = 'var(--bg-surface)';
+        pageDiv.style.borderColor = 'var(--border-color)';
+        pageDiv.style.transform = `rotate(${state.rotation}deg)`;
+        pageDiv.dataset.page = idx + 1;
+        pageDiv.innerHTML = `<div class="text-[11px] mb-3 pb-1 border-b flex justify-between" style="color: var(--text-secondary); border-color: var(--border-color); direction: ltr;"><span>Page ${idx + 1} / ${pages.length}</span></div><div class="text-page-body">${tokenizeTextToHTML(pageContent)}</div>`;
+        container.appendChild(pageDiv);
+      });
+
+      applyTypographyToReader();
+      updatePaginationUI();
+      applyHighlightsToDOM();
+    }
+
+    async function renderPDFDocument(arrayBuffer, fileMeta) {
+      if (!window.pdfjsLib) { showToast('کتابخانه PDF بارگذاری نشده است'); return; }
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      state.pdfDoc = await loadingTask.promise;
+      state.totalPages = state.pdfDoc.numPages;
+
+      const container = el('readerContent');
+      container.innerHTML = '';
+      container.style.maxWidth = '960px';
+      container.className = `mx-auto ${state.orientation === 'horizontal' ? 'reader-horizontal h-full' : ''}`;
+
+      for (let i = 1; i <= state.totalPages; i++) {
+        const pageWrap = document.createElement('div');
+        pageWrap.className = 'page-block pdf-page-wrap rounded-xl';
+        pageWrap.id = `pdf-page-${i}`;
+        pageWrap.dataset.page = i;
+        container.appendChild(pageWrap);
+        await renderSinglePDFPage(i, pageWrap, i === 1 && fileMeta && !fileMeta.coverImage ? fileMeta : null);
+      }
+
+      updatePaginationUI();
+      applyHighlightsToDOM();
+    }
+
+    async function renderSinglePDFPage(pageNum, wrapper, captureThumbForMeta) {
+      const page = await state.pdfDoc.getPage(pageNum);
+      const scale = 1.3 * state.zoom;
+      const viewport = page.getViewport({ scale, rotation: state.rotation });
+
+      wrapper.style.width = `${viewport.width}px`;
+      wrapper.style.height = `${viewport.height}px`;
+      wrapper.innerHTML = '';
+
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      wrapper.appendChild(canvas);
+
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      if (captureThumbForMeta) {
+        try {
+          captureThumbForMeta.coverImage = canvas.toDataURL('image/jpeg', 0.55);
+          await idbPut('files', { ...captureThumbForMeta });
+        } catch {}
+      }
+
+      const textLayerDiv = document.createElement('div');
+      textLayerDiv.className = 'pdf-text-layer';
+      wrapper.appendChild(textLayerDiv);
+
+      const textContent = await page.getTextContent();
+      pdfjsLib.renderTextLayer({
+        textContentSource: textContent,
+        container: textLayerDiv,
+        viewport: viewport,
+        textDivs: []
+      });
+    }
+
+    el('readerContent').addEventListener('mouseup', () => {
+      setTimeout(() => {
+        const sel = window.getSelection();
+        const selectedStr = sel ? sel.toString().trim() : '';
+        if (selectedStr && selectedStr.length > 0) handleWordOrPhraseSelect(selectedStr);
+      }, 10);
+    });
+
+    el('readerContent').addEventListener('click', (e) => {
+      const sel = window.getSelection();
+      if (sel && sel.toString().trim().length > 1) return;
+      const token = e.target.closest('.word-token');
+      if (token) {
+        document.querySelectorAll('.word-token.active-selected').forEach(t => t.classList.remove('active-selected'));
+        token.classList.add('active-selected');
+        handleWordOrPhraseSelect(token.dataset.word);
+      }
+    });
+
+    // Open File
+    el('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const fileId = `${file.name}_${file.size}`;
+      showToast(`در حال باز کردن ${file.name}...`);
+
+      try {
+        if (!state.filesMeta[fileId]) {
+          const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+          state.filesMeta[fileId] = {
+            id: fileId,
+            name: file.name,
+            displayName: cleanTitle,
+            ext,
+            coverColor: COVER_GRADIENTS[Object.keys(state.filesMeta).length % COVER_GRADIENTS.length],
+            coverImage: null,
+            bookmarks: [],
+            lastPage: 1,
+            totalPages: 1,
+            words: {},
+            textPages: null,
+            updatedAt: Date.now()
+          };
+        }
+        const meta = state.filesMeta[fileId];
+        state.currentFileId = fileId;
+        state.currentPage = meta.lastPage || 1;
+        openReaderUI(meta.displayName || meta.name);
+
+        if (ext === 'pdf') {
+          const buf = await file.arrayBuffer();
+          await renderPDFDocument(buf, meta);
+        } else if (ext === 'docx') {
+          const buf = await file.arrayBuffer();
+          const result = await mammoth.extractRawText({ arrayBuffer: buf });
+          meta.textPages = paginateText(result.value);
+          renderTextPages(meta.textPages);
+        } else if (ext === 'epub') {
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const texts = [];
+          const htmlFiles = Object.keys(zip.files).filter(n => /\.(xhtml|html|htm)$/i.test(n)).sort();
+          for (const path of htmlFiles) {
+            const raw = await zip.files[path].async('string');
+            const doc = new DOMParser().parseFromString(raw, 'text/html');
+            const bodyTxt = (doc.body && doc.body.innerText) ? doc.body.innerText.trim() : '';
+            if (bodyTxt.length > 40) texts.push(bodyTxt);
+          }
+          meta.textPages = paginateText(texts.join('\n\n'));
+          renderTextPages(meta.textPages);
+        } else if (ext === 'html' || ext === 'htm') {
+          const raw = await file.text();
+          const doc = new DOMParser().parseFromString(raw, 'text/html');
+          const txt = (doc.body && doc.body.innerText) ? doc.body.innerText : raw;
+          meta.textPages = paginateText(txt);
+          renderTextPages(meta.textPages);
+        } else {
+          let raw = await file.text();
+          if (ext === 'md') raw = raw.replace(/^#+\s*/gm, '').replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
+          meta.textPages = paginateText(raw);
+          renderTextPages(meta.textPages);
+        }
+
+        meta.totalPages = state.totalPages;
+        await saveCurrentFileMeta();
+        renderSavedWordsList();
+        updateBookmarkUI();
+        goToPage(state.currentPage);
+        showToast('فایل با موفقیت باز شد');
+      } catch (err) {
+        console.error(err);
+        showToast('خطا در خواندن فایل');
+      }
+      e.target.value = '';
+    });
+
+    function openReaderUI(title) {
+      el('headerFileName').textContent = title;
+      el('libraryView').classList.add('hidden');
+      el('readerToolbar').classList.remove('hidden');
+      el('readerContent').classList.remove('hidden');
+    }
+
+    // Pagination
+    function updatePaginationUI() {
+      el('pageIndicator').textContent = `صفحه ${state.currentPage} از ${state.totalPages}`;
+      el('pageSlider').max = state.totalPages;
+      el('pageSlider').value = state.currentPage;
+      el('prevPageBtn').disabled = state.currentPage <= 1;
+      el('nextPageBtn').disabled = state.currentPage >= state.totalPages;
+    }
+
+    function goToPage(num) {
+      const target = Math.max(1, Math.min(state.totalPages, Number(num)));
+      state.currentPage = target;
+      updatePaginationUI();
+      const pageEl = document.querySelector(`.page-block[data-page="${target}"]`);
+      if (pageEl) pageEl.scrollIntoView({ behavior: 'smooth', block: 'start', inline: 'start' });
+
+      const file = getCurrentFile();
+      if (file) {
+        file.lastPage = target;
+        file.totalPages = state.totalPages;
+        saveCurrentFileMeta();
+      }
+      updateBookmarkUI();
+    }
+
+    el('prevPageBtn').addEventListener('click', () => goToPage(state.currentPage - 1));
+    el('nextPageBtn').addEventListener('click', () => goToPage(state.currentPage + 1));
+    el('pageSlider').addEventListener('input', (e) => goToPage(e.target.value));
+
+    // Editable & Deletable Bookmarks
+    function normalizeBookmarks(file) {
+      if (!file || !file.bookmarks) return [];
+      file.bookmarks = file.bookmarks.map((b, i) => {
+        if (typeof b === 'number') return { id: `bm_${b}_${i}`, page: b, title: `صفحه ${b}`, note: '' };
+        return b;
+      });
+      return file.bookmarks;
+    }
+
+    function updateBookmarkUI() {
+      const file = getCurrentFile();
+      const bms = normalizeBookmarks(file);
+      el('bookmarkCountBadge').textContent = bms.length;
+      const isBookmarked = bms.some(b => b.page === state.currentPage);
+      el('bookmarkBtn').style.color = isBookmarked ? 'var(--accent)' : '';
+      el('bookmarkBtn').style.borderColor = isBookmarked ? 'var(--accent)' : 'var(--border-color)';
+    }
+
+    el('bookmarkBtn').addEventListener('click', () => {
+      const file = getCurrentFile();
+      if (!file) return showToast('ابتدا یک فایل باز کنید');
+      const bms = normalizeBookmarks(file);
+      const existingIdx = bms.findIndex(b => b.page === state.currentPage);
+      if (existingIdx >= 0) {
+        bms.splice(existingIdx, 1);
+        showToast(`بوک‌مارک صفحه ${state.currentPage} حذف شد`);
+      } else {
+        bms.push({
+          id: `bm_${Date.now()}`,
+          page: state.currentPage,
+          title: `نشانک صفحه ${state.currentPage}`,
+          note: ''
+        });
+        bms.sort((a, b) => a.page - b.page);
+        showToast(`صفحه ${state.currentPage} بوک‌مارک شد`);
+      }
+      saveCurrentFileMeta();
+      updateBookmarkUI();
+    });
+
+    function renderBookmarksModal() {
+      const file = getCurrentFile();
+      const list = el('bookmarksModalList');
+      list.innerHTML = '';
+      const bms = normalizeBookmarks(file);
+      if (!bms.length) {
+        list.innerHTML = '<div class="text-center py-6 opacity-70">هنوز صفحه‌ای بوک‌مارک نشده است.</div>';
+        return;
+      }
+
+      bms.forEach((bm, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-xl border flex flex-col gap-2';
+        card.style.borderColor = 'var(--border-color)';
+        card.style.background = 'var(--bg-elevated)';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <input class="bm-title-input flex-1 px-2 py-1 rounded border text-xs font-medium outline-none" value="${escapeHtml(bm.title)}" style="background: var(--bg-surface); border-color: var(--border-color);" />
+            <span class="text-[11px] px-2 py-0.5 rounded shrink-0" style="background: var(--bg-surface); color: var(--text-secondary);">ص ${bm.page}</span>
+          </div>
+          <input class="bm-note-input px-2 py-1 rounded border text-[11px] outline-none" placeholder="یادداشت اختیاری..." value="${escapeHtml(bm.note || '')}" style="background: var(--bg-surface); border-color: var(--border-color);" />
+          <div class="flex items-center justify-between gap-2">
+            <button class="bm-del-btn text-[11px] text-red-500 hover:underline">حذف بوک‌مارک</button>
+            <div class="flex gap-1.5">
+              <button class="bm-save-btn px-2.5 py-1 rounded text-[11px] border" style="background: var(--bg-surface); border-color: var(--border-color);">ذخیره نام</button>
+              <button class="bm-jump-btn px-2.5 py-1 rounded text-[11px] text-white" style="background: var(--accent);">پرش به صفحه</button>
+            </div>
+          </div>
+        `;
+        card.querySelector('.bm-save-btn').onclick = () => {
+          bm.title = card.querySelector('.bm-title-input').value.trim() || `صفحه ${bm.page}`;
+          bm.note = card.querySelector('.bm-note-input').value.trim();
+          saveCurrentFileMeta();
+          showToast('بوک‌مارک ذخیره شد');
+        };
+        card.querySelector('.bm-del-btn').onclick = () => {
+          bms.splice(idx, 1);
+          saveCurrentFileMeta();
+          updateBookmarkUI();
+          renderBookmarksModal();
+        };
+        card.querySelector('.bm-jump-btn').onclick = () => {
+          goToPage(bm.page);
+          el('bookmarksModal').classList.add('hidden');
+        };
+        list.appendChild(card);
+      });
+    }
+
+    el('bookmarksListBtn').addEventListener('click', () => {
+      renderBookmarksModal();
+      el('bookmarksModal').classList.remove('hidden');
+    });
+    el('closeBookmarksModalBtn').addEventListener('click', () => el('bookmarksModal').classList.add('hidden'));
+
+    // Orientation, Rotate, Zoom
+    el('orientationBtn').addEventListener('click', () => {
+      state.orientation = state.orientation === 'vertical' ? 'horizontal' : 'vertical';
+      el('orientationLabel').textContent = state.orientation === 'vertical' ? 'عمودی' : 'افقی';
+      const content = el('readerContent');
+      if (state.orientation === 'horizontal') content.classList.add('reader-horizontal', 'h-full');
+      else content.classList.remove('reader-horizontal', 'h-full');
+      showToast(state.orientation === 'vertical' ? 'حالت مطالعه عمودی' : 'حالت مطالعه افقی');
+    });
+
+    el('rotateBtn').addEventListener('click', async () => {
+      state.rotation = (state.rotation + 90) % 360;
+      if (state.pdfDoc) {
+        for (let i = 1; i <= state.totalPages; i++) {
+          const w = el(`pdf-page-${i}`);
+          if (w) await renderSinglePDFPage(i, w, null);
+        }
+        applyHighlightsToDOM();
+      } else {
+        document.querySelectorAll('.page-block').forEach(b => b.style.transform = `rotate(${state.rotation}deg)`);
+      }
+      showToast(`چرخش ${state.rotation} درجه`);
+    });
+
+    async function updateZoom(delta) {
+      state.zoom = Math.max(0.7, Math.min(2.0, +(state.zoom + delta).toFixed(2)));
+      el('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
+      if (state.pdfDoc) {
+        for (let i = 1; i <= state.totalPages; i++) {
+          const w = el(`pdf-page-${i}`);
+          if (w) await renderSinglePDFPage(i, w, null);
+        }
+        applyHighlightsToDOM();
+      } else {
+        applyTypographyToReader();
+      }
+    }
+
+    el('zoomInBtn').addEventListener('click', () => updateZoom(0.15));
+    el('zoomOutBtn').addEventListener('click', () => updateZoom(-0.15));
+
+    // Word List Drawer + Difficulty
+    el('openWordListBtn').addEventListener('click', () => el('wordListPanel').classList.toggle('hidden'));
+    el('closeWordListBtn').addEventListener('click', () => el('wordListPanel').classList.add('hidden'));
+
+    function renderSavedWordsList() {
+      const file = getCurrentFile();
+      const listEl = el('savedWordsList');
+      const filterText = el('searchSavedWordsInput').value.trim().toLowerCase();
+      const filterDiff = Number(el('filterDifficultySelect').value);
+      listEl.innerHTML = '';
+
+      const wordsArr = file && file.words ? Object.values(file.words).sort((a, b) => b.addedAt - a.addedAt) : [];
+      el('wordCountBadge').textContent = wordsArr.length;
+
+      const filtered = wordsArr.filter(w => {
+        const matchText = !filterText || w.word.includes(filterText) || w.meaning.includes(filterText);
+        const matchDiff = !filterDiff || (w.difficulty || 1) === filterDiff;
+        return matchText && matchDiff;
+      });
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="text-center text-xs py-8 opacity-60">کلمه‌ای با این فیلتر پیدا نشد.</div>';
+        return;
+      }
+
+      filtered.forEach(item => {
+        const d = item.difficulty || 1;
+        const dInfo = DIFF_LABELS[d];
+        const card = document.createElement('div');
+        card.className = 'p-2.5 rounded-xl border flex flex-col gap-1.5';
+        card.style.background = 'var(--bg-elevated)';
+        card.style.borderColor = 'var(--border-color)';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-3 h-3 rounded-full shrink-0 border" style="background:${item.color}; border-color: rgba(0,0,0,0.15);"></span>
+              <span class="font-bold text-xs reader-ltr truncate">${escapeHtml(item.word)}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style="background:${dInfo.bg}; color:${dInfo.color};">سختی ${d}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button class="toggle-hl-btn p-1 rounded hover:opacity-75" title="روشن/خاموش هایلایت">
+                <i data-lucide="${item.active ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+              </button>
+              <button class="edit-w-btn p-1 rounded hover:opacity-75" title="ویرایش و سختی">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button class="del-w-btn p-1 rounded text-red-500 hover:opacity-75" title="حذف">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div class="text-xs leading-relaxed" style="color: var(--text-secondary);">${escapeHtml(item.meaning)}</div>
+        `;
+
+        card.querySelector('.toggle-hl-btn').onclick = () => {
+          item.active = !item.active;
+          saveCurrentFileMeta();
+          renderSavedWordsList();
+          applyHighlightsToDOM();
+          if (state.activeWord === item.word) updateDictBarStatus(item.word);
+        };
+        card.querySelector('.edit-w-btn').onclick = () => openEditWordModal(item.word);
+        card.querySelector('.del-w-btn').onclick = () => {
+          delete file.words[item.word];
+          saveCurrentFileMeta();
+          renderSavedWordsList();
+          applyHighlightsToDOM();
+        };
+        listEl.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    el('searchSavedWordsInput').addEventListener('input', renderSavedWordsList);
+    el('filterDifficultySelect').addEventListener('change', renderSavedWordsList);
+
+    el('manualAddWordBtn').addEventListener('click', () => {
+      const file = getCurrentFile();
+      if (!file) return showToast('ابتدا یک فایل باز کنید');
+      const w = el('manualWordInput').value.trim().toLowerCase();
+      let m = el('manualMeaningInput').value.trim();
+      if (!w) return showToast('کلمه را وارد کنید');
+      if (!m) {
+        const res = lookupSingleWord(w);
+        m = res && res.found ? formatMeaningText(res) : 'بدون معنی';
+      }
+      autoSaveOrEscalateWord(w, m);
+      el('manualWordInput').value = '';
+      el('manualMeaningInput').value = '';
+      showToast(`کلمه "${w}" اضافه شد`);
+    });
+
+    // Edit Word & Manual Difficulty Modal
+    function openEditWordModal(wordKey) {
+      const file = getCurrentFile();
+      if (!file || !file.words[wordKey]) return;
+      const item = file.words[wordKey];
+      el('editWordKey').value = wordKey;
+      el('editWordMeaning').value = item.meaning;
+      state.editingWordDiff = item.difficulty || 1;
+      syncEditWordDiffButtons();
+      el('editWordModal').classList.remove('hidden');
+    }
+
+    function syncEditWordDiffButtons() {
+      el('editWordDiffPicker').querySelectorAll('button').forEach(b => {
+        const d = Number(b.dataset.diff);
+        const active = d === state.editingWordDiff;
+        const info = DIFF_LABELS[d];
+        b.style.background = active ? info.bg : 'var(--bg-elevated)';
+        b.style.color = active ? info.color : '';
+        b.style.borderColor = active ? info.color : 'var(--border-color)';
+      });
+    }
+
+    el('editWordDiffPicker').querySelectorAll('button').forEach(b => {
+      b.onclick = () => { state.editingWordDiff = Number(b.dataset.diff); syncEditWordDiffButtons(); };
+    });
+
+    el('dictEditWordBtn').addEventListener('click', () => {
+      if (state.activeWord) openEditWordModal(state.activeWord);
+    });
+    el('closeEditModalBtn').addEventListener('click', () => el('editWordModal').classList.add('hidden'));
+    el('saveEditWordBtn').addEventListener('click', () => {
+      const file = getCurrentFile();
+      const key = el('editWordKey').value;
+      const newMeaning = el('editWordMeaning').value.trim();
+      if (file && file.words[key]) {
+        file.words[key].meaning = newMeaning;
+        file.words[key].difficulty = state.editingWordDiff;
+        saveCurrentFileMeta();
+        renderSavedWordsList();
+        if (state.activeWord === key) {
+          el('dictMeaningArea').textContent = newMeaning;
+          updateDictBarStatus(key);
+        }
+      }
+      el('editWordModal').classList.add('hidden');
+      showToast('ویرایش ذخیره شد');
+    });
+
+    // Library Grid + Cover & Name Editing
+    function renderLibraryGrid() {
+      const grid = el('libraryGrid');
+      const files = Object.values(state.filesMeta).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      el('libraryCountLabel').textContent = `${files.length} فایل`;
+      grid.innerHTML = '';
+
+      if (!files.length) {
+        el('libraryEmptyMsg').classList.remove('hidden');
+        return;
+      }
+      el('libraryEmptyMsg').classList.add('hidden');
+
+      files.forEach(f => {
+        const wordCount = f.words ? Object.keys(f.words).length : 0;
+        const bmCount = f.bookmarks ? f.bookmarks.length : 0;
+        const title = f.displayName || f.name;
+        const coverBg = f.coverImage
+          ? `background-image: url('${f.coverImage}'); background-size: cover; background-position: center;`
+          : `background: ${f.coverColor || COVER_GRADIENTS[0]};`;
+
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border overflow-hidden flex flex-col shadow-sm hover:shadow-md transition';
+        card.style.background = 'var(--bg-surface)';
+        card.style.borderColor = 'var(--border-color)';
+        card.innerHTML = `
+          <div class="h-36 p-3 flex flex-col justify-between relative cursor-pointer open-file-trigger" style="${coverBg}">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-black/40 text-white backdrop-blur-sm">${escapeHtml(f.ext || 'TXT')}</span>
+              <button class="edit-file-btn p-1.5 rounded-lg bg-black/40 text-white hover:bg-black/60 backdrop-blur-sm" title="ویرایش نام و کاور">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            ${f.coverImage ? '' : `<div class="text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow">${escapeHtml(title)}</div>`}
+          </div>
+          <div class="p-3 flex flex-col gap-1.5 flex-1 justify-between cursor-pointer open-file-trigger">
+            <div class="font-bold text-xs truncate">${escapeHtml(title)}</div>
+            <div class="flex items-center justify-between text-[11px]" style="color: var(--text-secondary);">
+              <span>${wordCount} کلمه • ${bmCount} نشانک</span>
+              <span>ص ${f.lastPage || 1}/${f.totalPages || 1}</span>
+            </div>
+          </div>
+        `;
+
+        card.querySelectorAll('.open-file-trigger').forEach(node => {
+          node.onclick = (e) => {
+            if (e.target.closest('.edit-file-btn')) return;
+            if (f.textPages && f.textPages.length) {
+              openSavedTextFile(f.id);
+            } else {
+              showToast('برای فایل‌های PDF/Word حجیم، دوباره فایل را از دستگاه انتخاب کنید (لغات و بوک‌مارک‌هایتان محفوظ است).');
+            }
+          };
+        });
+
+        card.querySelector('.edit-file-btn').onclick = (e) => {
+          e.stopPropagation();
+          openEditFileModal(f.id);
+        };
+
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    function openEditFileModal(fileId) {
+      const f = state.filesMeta[fileId];
+      if (!f) return;
+      state.editingFileId = fileId;
+      el('editFileNameInput').value = f.displayName || f.name;
+      const picker = el('coverPalettePicker');
+      picker.innerHTML = '';
+      COVER_GRADIENTS.forEach(grad => {
+        const dot = document.createElement('button');
+        dot.className = 'w-6 h-6 rounded-full border-2';
+        dot.style.background = grad;
+        dot.style.borderColor = f.coverColor === grad ? 'var(--text-primary)' : 'transparent';
+        dot.onclick = () => {
+          f.coverColor = grad;
+          f.coverImage = null;
+          openEditFileModal(fileId);
+        };
+        picker.appendChild(dot);
+      });
+      el('editFileModal').classList.remove('hidden');
+    }
+
+    el('editFileCoverInput').addEventListener('change', (e) => {
+      const imgFile = e.target.files[0];
+      if (!imgFile || !state.editingFileId) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.filesMeta[state.editingFileId].coverImage = reader.result;
+        showToast('تصویر کاور انتخاب شد');
+      };
+      reader.readAsDataURL(imgFile);
+      e.target.value = '';
+    });
+
+    el('saveEditFileBtn').addEventListener('click', async () => {
+      const f = state.filesMeta[state.editingFileId];
+      if (f) {
+        f.displayName = el('editFileNameInput').value.trim() || f.name;
+        await idbPut('files', { ...f });
+        renderLibraryGrid();
+      }
+      el('editFileModal').classList.add('hidden');
+      showToast('اطلاعات کتاب ذخیره شد');
+    });
+
+    el('deleteFileBtn').addEventListener('click', async () => {
+      if (!state.editingFileId) return;
+      await idbDelete('files', state.editingFileId);
+      delete state.filesMeta[state.editingFileId];
+      el('editFileModal').classList.add('hidden');
+      renderLibraryGrid();
+      showToast('فایل از کتابخانه حذف شد');
+    });
+
+    el('closeEditFileModalBtn').addEventListener('click', () => el('editFileModal').classList.add('hidden'));
+
+    // Anki SM-2 Multi-File Review Hub
+    function openAnkiHub(preselectFileId = null) {
+      el('ankiSetupView').classList.remove('hidden');
+      el('ankiReviewView').classList.add('hidden');
+      const list = el('ankiFilesChecklist');
+      list.innerHTML = '';
+
+      const files = Object.values(state.filesMeta).filter(f => f.words && Object.keys(f.words).length > 0);
+      if (!files.length) {
+        list.innerHTML = '<div class="text-center py-3 opacity-70">هنوز کلمه‌ای در هیچ فایلی ذخیره نشده است.</div>';
+      } else {
+        files.forEach(f => {
+          const count = Object.keys(f.words).length;
+          const checked = preselectFileId ? f.id === preselectFileId : true;
+          const row = document.createElement('label');
+          row.className = 'flex items-center justify-between gap-2 p-1.5 rounded-lg cursor-pointer hover:opacity-85';
+          row.style.background = 'var(--bg-surface)';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" class="anki-file-cb accent-indigo-600" value="${escapeHtml(f.id)}" ${checked ? 'checked' : ''} />
+              <span class="truncate font-medium">${escapeHtml(f.displayName || f.name)}</span>
+            </div>
+            <span class="text-[11px] shrink-0" style="color: var(--text-secondary);">${count} کلمه</span>
+          `;
+          list.appendChild(row);
+        });
+      }
+      el('ankiModal').classList.remove('hidden');
+    }
+
+    el('openAnkiHubBtn').addEventListener('click', () => openAnkiHub(state.currentFileId));
+    el('reviewCurrentFileBtn').addEventListener('click', () => openAnkiHub(state.currentFileId));
+    el('closeAnkiModalBtn').addEventListener('click', () => el('ankiModal').classList.add('hidden'));
+    el('ankiBackToSetupBtn').addEventListener('click', () => {
+      el('ankiReviewView').classList.add('hidden');
+      el('ankiSetupView').classList.remove('hidden');
+    });
+
+    el('ankiSelectAllFilesBtn').addEventListener('click', () => {
+      const cbs = document.querySelectorAll('.anki-file-cb');
+      const allChecked = Array.from(cbs).every(c => c.checked);
+      cbs.forEach(c => c.checked = !allChecked);
+    });
+
+    el('startAnkiSessionBtn').addEventListener('click', () => {
+      const selectedIds = Array.from(document.querySelectorAll('.anki-file-cb:checked')).map(c => c.value);
+      if (!selectedIds.length) return showToast('حداقل یک فایل انتخاب کنید');
+
+      const mode = el('ankiModeSelect').value;
+      const order = el('ankiOrderSelect').value;
+      const limit = Math.max(1, Number(el('ankiLimitInput').value) || 30);
+      state.ankiSession.dir = el('ankiDirSelect').value;
+      state.ankiSession.autoSpeak = el('ankiAutoSpeakCheck').checked;
+
+      const now = Date.now();
+      let pool = [];
+      selectedIds.forEach(fid => {
+        const f = state.filesMeta[fid];
+        if (!f || !f.words) return;
+        Object.values(f.words).forEach(w => {
+          const dueAt = w.dueAt || 0;
+          const diff = w.difficulty || 1;
+          if (mode === 'due' && dueAt > now) return;
+          if (mode === 'hard' && diff < 4) return;
+          pool.push({ fileId: fid, fileName: f.displayName || f.name, entry: w });
+        });
+      });
+
+      if (!pool.length) return showToast('کارتی با این شرایط برای مرور پیدا نشد!');
+
+      if (order === 'random') {
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+      } else if (order === 'hardest') {
+        pool.sort((a, b) => (b.entry.difficulty || 1) - (a.entry.difficulty || 1));
+      } else if (order === 'newest') {
+        pool.sort((a, b) => (b.entry.addedAt || 0) - (a.entry.addedAt || 0));
+      } else if (order === 'due') {
+        pool.sort((a, b) => (a.entry.dueAt || 0) - (b.entry.dueAt || 0));
+      }
+
+      state.ankiSession.cards = pool.slice(0, limit);
+      state.ankiSession.index = 0;
+
+      el('ankiSetupView').classList.add('hidden');
+      el('ankiReviewView').classList.remove('hidden');
+      renderAnkiCard();
+    });
+
+    function computeSM2(entry, quality) {
+      // quality: 1=Again, 2=Hard, 3=Good, 4=Easy
+      let ease = entry.ease || 2.5;
+      let interval = entry.interval || 0; // in days
+      let reps = entry.reps || 0;
+
+      if (quality === 1) {
+        reps = 0;
+        interval = 0;
+        ease = Math.max(1.3, ease - 0.2);
+      } else if (quality === 2) {
+        interval = interval === 0 ? 0.5 : Math.max(1, Math.round(interval * 1.2));
+        ease = Math.max(1.3, ease - 0.15);
+        reps += 1;
+      } else if (quality === 3) {
+        if (reps === 0) interval = 1;
+        else if (reps === 1) interval = 6;
+        else interval = Math.round(interval * ease);
+        reps += 1;
+      } else if (quality === 4) {
+        if (reps === 0) interval = 4;
+        else interval = Math.round(interval * ease * 1.3);
+        ease += 0.15;
+        reps += 1;
+      }
+      return { ease, interval, reps };
+    }
+
+    function formatIntervalLabel(days) {
+      if (days === 0) return '۱۰ دقیقه';
+      if (days < 1) return `${Math.round(days * 24)} ساعت`;
+      if (days === 1) return '۱ روز';
+      if (days < 30) return `${days} روز`;
+      return `${Math.round(days / 30)} ماه`;
+    }
+
+    function renderAnkiCard() {
+      const sess = state.ankiSession;
+      if (sess.index >= sess.cards.length) {
+        showToast('جلسه مرور با موفقیت تمام شد!');
+        el('ankiReviewView').classList.add('hidden');
+        el('ankiSetupView').classList.remove('hidden');
+        return;
+      }
+
+      const card = sess.cards[sess.index];
+      const w = card.entry;
+      const d = w.difficulty || 1;
+      const dInfo = DIFF_LABELS[d];
+
+      el('ankiProgressLabel').textContent = `${sess.index + 1} / ${sess.cards.length}`;
+      el('ankiSourceFileLabel').textContent = card.fileName;
+      el('ankiCardDiffTag').textContent = `سختی ${d}: ${dInfo.text}`;
+      el('ankiCardDiffTag').style.background = dInfo.bg;
+      el('ankiCardDiffTag').style.color = dInfo.color;
+
+      if (sess.dir === 'w2m') {
+        el('ankiCardFront').textContent = w.word;
+        el('ankiCardFront').className = 'text-2xl font-bold mb-2 reader-ltr text-center';
+        el('ankiCardBack').textContent = w.meaning;
+      } else {
+        el('ankiCardFront').textContent = w.meaning;
+        el('ankiCardFront').className = 'text-lg font-bold mb-2 text-center';
+        el('ankiCardBack').textContent = w.word;
+      }
+
+      el('ankiCardBack').classList.add('hidden');
+      el('ankiTapHint').classList.remove('hidden');
+      el('ankiShowAnswerWrap').classList.remove('hidden');
+      el('ankiRatingBtns').classList.add('hidden');
+
+      [1, 2, 3, 4].forEach(q => {
+        const res = computeSM2(w, q);
+        el(`intPreview${q}`).textContent = formatIntervalLabel(res.interval);
+      });
+
+      if (sess.autoSpeak && sess.dir === 'w2m') speakText(w.word);
+    }
+
+    function revealAnkiAnswer() {
+      el('ankiCardBack').classList.remove('hidden');
+      el('ankiTapHint').classList.add('hidden');
+      el('ankiShowAnswerWrap').classList.add('hidden');
+      el('ankiRatingBtns').classList.remove('hidden');
+    }
+
+    el('ankiCardBox').addEventListener('click', revealAnkiAnswer);
+    el('ankiRevealBtn').addEventListener('click', revealAnkiAnswer);
+    el('ankiSpeakCardBtn').addEventListener('click', () => {
+      const card = state.ankiSession.cards[state.ankiSession.index];
+      if (card) speakText(card.entry.word);
+    });
+
+    el('ankiRatingBtns').querySelectorAll('button').forEach(btn => {
+      btn.onclick = async () => {
+        const q = Number(btn.dataset.q);
+        const card = state.ankiSession.cards[state.ankiSession.index];
+        const next = computeSM2(card.entry, q);
+        card.entry.ease = next.ease;
+        card.entry.interval = next.interval;
+        card.entry.reps = next.reps;
+        card.entry.dueAt = next.interval === 0 ? Date.now() + 10 * 60 * 1000 : Date.now() + next.interval * 86400 * 1000;
+        if (q === 1) card.entry.difficulty = Math.min(5, (card.entry.difficulty || 1) + 1);
+        if (q === 4) card.entry.difficulty = Math.max(1, (card.entry.difficulty || 1) - 1);
+
+        const f = state.filesMeta[card.fileId];
+        if (f) await idbPut('files', { ...f });
+
+        state.ankiSession.index += 1;
+        renderAnkiCard();
+      };
+    });
+
+    // Export Anki TSV
+    el('exportAnkiBtn').addEventListener('click', () => {
+      const file = getCurrentFile();
+      if (!file || !file.words || !Object.keys(file.words).length) return showToast('کلمه‌ای برای خروجی وجود ندارد');
+      const lines = Object.values(file.words).map(w => `${w.word}\t${w.meaning.replace(/\n/g, ' ')}`);
+      downloadFile(`${file.name}_anki.tsv`, lines.join('\n'), 'text/tab-separated-values');
+      showToast('فایل خروجی انکی دانلود شد');
+    });
+
+    // Dictionary & Backup
+    el('openDictManagerBtn').addEventListener('click', () => {
+      el('dictTotalCount').textContent = state.dictMap.size;
+      el('dictModal').classList.remove('hidden');
+    });
+    el('closeDictModalBtn').addEventListener('click', () => el('dictModal').classList.add('hidden'));
+
+    el('importDictInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const text = await f.text();
+      const bulk = [];
+      if (f.name.endsWith('.json')) {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(item => {
+            if (item.word) bulk.push({ word: item.word.toLowerCase().trim(), fa: item.fa || item.meaning || '', en: item.en || '' });
+          });
+        } else {
+          Object.entries(parsed).forEach(([k, v]) => {
+            if (typeof v === 'string') bulk.push({ word: k.toLowerCase().trim(), fa: v, en: '' });
+            else if (v && typeof v === 'object') bulk.push({ word: k.toLowerCase().trim(), fa: v.fa || '', en: v.en || '' });
+          });
+        }
+      } else {
+        text.split(/\r?\n/).forEach(line => {
+          if (!line.trim() || line.startsWith('#')) return;
+          const sep = line.includes('\t') ? '\t' : ',';
+          const parts = line.split(sep);
+          if (parts.length >= 2) {
+            const w = parts[0].replace(/<[^>]+>/g, '').trim().toLowerCase();
+            const m = parts.slice(1).join(' ').replace(/<[^>]+>/g, '').trim();
+            if (w && m) bulk.push({ word: w, fa: m, en: '' });
+          }
+        });
+      }
+      if (bulk.length) {
+        bulk.forEach(item => state.dictMap.set(item.word, item));
+        await idbBulkPutDict(bulk);
+        el('dictTotalCount').textContent = state.dictMap.size;
+        showToast(`${bulk.length} لغت به دیکشنری آفلاین اضافه شد!`);
+      } else {
+        showToast('فرمت فایل دیکشنری معتبر نبود');
+      }
+      e.target.value = '';
+    });
+
+    el('exportBackupBtn').addEventListener('click', () => {
+      const payload = { version: 2, exportedAt: new Date().toISOString(), files: state.filesMeta };
+      downloadFile(`lexiread_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      showToast('فایل بکاپ دانلود شد');
+    });
+
+    el('importBackupInput').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (data.files) {
+          for (const [id, meta] of Object.entries(data.files)) {
+            state.filesMeta[id] = meta;
+            await idbPut('files', meta);
+          }
+          renderLibraryGrid();
+          if (state.currentFileId) renderSavedWordsList();
+          applyHighlightsToDOM();
+          showToast('بکاپ با موفقیت بازیابی شد');
+        }
+      } catch {
+        showToast('فایل بکاپ نامعتبر است');
+      }
+      e.target.value = '';
+    });
+
+    // Samples
+    const SAMPLE_STORY = `The Quiet Library of Lanterns\n\nIn the old city across the river, there was a quiet library that opened only at night. Every window glowed with gentle light from a single lantern. Young travelers walked through the wooden door to discover ancient stories and secret knowledge.\n\nOne evening, Maya found a small book on a dusty table. She began to read quickly, her curious mind exploring every word. Sometimes she looked up a difficult phrase or remembered a dream from childhood. Before morning came, she wrote down her favorite words in a personal notebook so she would never forget their meaning.`;
+    const SAMPLE_TECH = `Understanding Artificial Intelligence\n\nModern software systems use machine learning algorithms to process large amounts of data. Unlike traditional programs, an intelligent model can learn patterns directly from examples and improve its accuracy over time.\n\nWhen humans and machines work together, complex problems become much easier to solve. Building a useful digital tool requires clear focus, simple design, and fast offline memory so anyone can explore information anywhere in the world.`;
+
+    async function openSavedTextFile(fileId) {
+      const f = state.filesMeta[fileId];
+      if (!f) return;
+      state.currentFileId = fileId;
+      state.currentPage = f.lastPage || 1;
+      openReaderUI(f.displayName || f.name);
+      renderTextPages(f.textPages);
+      renderSavedWordsList();
+      updateBookmarkUI();
+      goToPage(state.currentPage);
+    }
+
+    async function loadSampleDoc(id, name, displayName, text, grad) {
+      if (!state.filesMeta[id]) {
+        state.filesMeta[id] = {
+          id, name, displayName, ext: 'txt',
+          coverColor: grad, coverImage: null,
+          bookmarks: [], lastPage: 1, totalPages: 1,
+          words: {}, textPages: paginateText(text),
+          updatedAt: Date.now()
+        };
+      }
+      await idbPut('files', { ...state.filesMeta[id] });
+      openSavedTextFile(id);
+    }
+
+    el('loadSampleStoryBtn').addEventListener('click', () => loadSampleDoc('sample_story', 'Quiet_Library_Story.txt', 'The Quiet Library of Lanterns', SAMPLE_STORY, COVER_GRADIENTS[0]));
+    el('loadSampleTechBtn').addEventListener('click', () => loadSampleDoc('sample_tech', 'AI_Overview_Article.txt', 'Understanding Artificial Intelligence', SAMPLE_TECH, COVER_GRADIENTS[1]));
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Init
+    (async function init() {
+      try {
+        const savedTheme = localStorage.getItem('lexiread_theme');
+        if (savedTheme) applyTheme(savedTheme);
+        const savedTypo = localStorage.getItem('lexiread_typo');
+        if (savedTypo) state.typography = { ...state.typography, ...JSON.parse(savedTypo) };
+      } catch {}
+
+      await openDB();
+
+      const existingDict = await idbGetAll('dictionary');
+      if (existingDict.length === 0) {
+        const seed = Object.entries(STARTER_DICTIONARY).map(([word, val]) => ({ word, fa: val.fa, en: val.en }));
+        await idbBulkPutDict(seed);
+        seed.forEach(item => state.dictMap.set(item.word, item));
+      } else {
+        existingDict.forEach(item => state.dictMap.set(item.word, item));
+      }
+
+      const savedFiles = await idbGetAll('files');
+      savedFiles.forEach(f => { state.filesMeta[f.id] = f; });
+      renderLibraryGrid();
+
+      lucide.createIcons();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
