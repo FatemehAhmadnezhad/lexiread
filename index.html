@@ -217,29 +217,45 @@
       overflow-x: hidden;
       background: var(--reader-bg);
       color: var(--reader-text);
-      padding: 6px 8px;
+      padding: 4px 4px;
       touch-action: pan-y;
     }
 
-    .reader-content { width: 100%; margin: 0 auto; }
+    .reader-content { width: 100%; max-width: 100%; margin: 0; padding: 0; }
 
     .page-block {
       width: 100%;
-      padding: 4px 2px 14px 2px;
+      padding: 2px 0 12px 0;
       border-bottom: 1px dashed var(--border-color);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+    .page-block.lazy-block {
       content-visibility: auto;
       contain-intrinsic-size: 600px;
     }
 
-    .text-page-body p { margin: 0 0 14px 0; }
+    .text-page-body { padding: 0 2px; }
+    .text-page-body p { margin: 0 0 10px 0; }
 
     .html-page-body {
-      width: 100%;
-      max-width: 100%;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 2px !important;
       overflow-x: auto;
       word-wrap: break-word;
       color: var(--reader-text);
+    }
+    .html-page-body > div, .html-page-body main, .html-page-body article,
+    .html-page-body section, .html-page-body .container, .html-page-body .page,
+    .html-page-body .content, .html-page-body .wrapper {
+      max-width: 100% !important;
+      width: auto !important;
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+      padding-left: 2px !important;
+      padding-right: 2px !important;
+      box-sizing: border-box !important;
     }
 
     .html-page-body img, .html-page-body svg {
@@ -519,6 +535,7 @@
           </button>
         </div>
         <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+          <button id="onlineSearchWordBtn" class="hidden btn-primary" style="padding:2px 7px; font-size:11px;">🌐 جستجوی آنلاین</button>
           <button id="dictWordToggleHlBtn" style="padding:2px 7px; font-size:11px;">هایلایت</button>
           <button id="dictEditWordBtn" style="padding:2px 7px; font-size:11px;">ویرایش</button>
         </div>
@@ -617,6 +634,11 @@
       <button id="menuToggleHlBtn" class="menu-item">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
         <span id="menuHlLabel">هایلایت کلمات: روشن</span>
+      </button>
+
+      <button id="menuDictBrowserBtn" class="menu-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>مرورگر جامع دیکشنری</span>
       </button>
 
       <button id="menuDictBtn" class="menu-item">
@@ -836,6 +858,73 @@
     </div>
   </div>
 
+  <!-- Full Dictionary Browser Modal (Paginated 50/page, Zero Lag) -->
+  <div id="dictBrowserModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:640px; height:88vh; max-height:88vh;">
+      <div class="modal-head">
+        <span>مرورگر جامع دیکشنری (<span id="dbTotalCount">0</span>)</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="dbRandomBtn" style="padding:4px 8px; font-size:11px;">🎲 تصادفی</button>
+          <button id="dbNewWordBtn" class="btn-primary" style="padding:4px 8px; font-size:11px;">+ لغت جدید</button>
+          <button id="closeDictBrowserBtn" class="btn-icon" style="width:28px;height:28px;">✕</button>
+        </div>
+      </div>
+      <div style="padding:8px 10px; border-bottom:1px solid var(--border-color); display:flex; flex-direction:column; gap:6px; background:var(--bg-elevated);">
+        <div style="display:flex; gap:6px;">
+          <input id="dbSearchInput" class="field-input" placeholder="جستجوی لغت یا معنی..." style="flex:1;" />
+          <select id="dbSearchMode" class="field-input" style="width:92px;">
+            <option value="prefix">شروع با</option>
+            <option value="contains">شامل</option>
+            <option value="meaning">در معنی</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <select id="dbFilterSelect" class="field-input" style="flex:1; min-width:110px;">
+            <option value="all">همه لغات</option>
+            <option value="fa">دارای معنی فارسی</option>
+            <option value="empty">بدون معنی / ناقص</option>
+            <option value="ref">ارجاعی (See / =)</option>
+            <option value="library">لغات کتاب‌های من</option>
+          </select>
+          <select id="dbLetterSelect" class="field-input" style="width:74px;">
+            <option value="">حرف: همه</option>
+          </select>
+          <select id="dbSortSelect" class="field-input" style="width:112px;">
+            <option value="az">A → Z</option>
+            <option value="za">Z → A</option>
+            <option value="len_asc">کوتاه به بلند</option>
+            <option value="meanings_desc">بیشترین معنی</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--text-secondary);">
+          <span id="dbMatchStats">۰ مورد</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button id="dbPrevPageBtn" style="padding:3px 8px; font-size:11px;">قبلی</button>
+            <span id="dbPageInfo">۱ / ۱</span>
+            <button id="dbNextPageBtn" style="padding:3px 8px; font-size:11px;">بعدی</button>
+          </div>
+        </div>
+      </div>
+      <div id="dbResultsList" style="flex:1; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- In-page Add/Edit Dictionary Entry Modal -->
+  <div id="dbEditModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-head">
+        <span id="dbEditModalTitle">ویرایش لغت</span>
+        <button id="closeDbEditModalBtn" class="btn-icon" style="width:28px;height:28px;">✕</button>
+      </div>
+      <div style="padding:12px; display:flex; flex-direction:column; gap:8px;">
+        <input id="dbEditWordInput" class="field-input reader-ltr" placeholder="کلمه انگلیسی (مثلاً hello)" />
+        <textarea id="dbEditFaInput" class="field-input" rows="3" placeholder="معنی فارسی..."></textarea>
+        <input id="dbEditEnInput" class="field-input reader-ltr" placeholder="معنی انگلیسی (اختیاری)" />
+        <button id="saveDbEditModalBtn" class="btn-primary" style="padding:8px;">ذخیره در دیکشنری</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -958,7 +1047,24 @@
       closeMenu();
     });
 
+    function flushScrollPosition() {
+      const f = getCurrentFile();
+      if (!f) return;
+      f.scrollY = Math.round(rc.scrollTop);
+      const maxS = Math.max(1, rc.scrollHeight - rc.clientHeight);
+      f.scrollRatio = +(rc.scrollTop / maxS).toFixed(5);
+      f.lastPage = state.currentPage;
+      f.totalPages = state.totalPages;
+      f.updatedAt = Date.now();
+      idbPut('filesMeta', { ...f });
+    }
+
+    window.addEventListener('pagehide', flushScrollPosition);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushScrollPosition(); });
+
     function showLibraryView() {
+      flushScrollPosition();
+      try { localStorage.removeItem('lexiread_lastFileId'); } catch {}
       state.currentFileId = null; state.pdfDoc = null;
       el('pageBox').classList.add('hidden');
       el('readerControlsGroup').classList.add('hidden');
@@ -1007,22 +1113,107 @@
       return [...new Set(c)];
     }
 
+    function extractRefTarget(txt) {
+      if (!txt) return null;
+      const m = txt.trim().match(/^(?:see(?:\s+also)?|cf\.?|=|->|→|رجوع(?:\s+شود)?\s+به)\s*[:\-]?\s*([a-zA-Z][a-zA-Z'\- ]{0,40})$/i);
+      return m ? m[1].trim().toLowerCase() : null;
+    }
+
+    function resolveEntryWithRefs(key, depth = 0) {
+      const e = state.dictMap.get(key);
+      if (!e) return null;
+      const hasFa = e.fa && e.fa.trim();
+      const hasEn = e.en && e.en.trim();
+      if (depth < 2) {
+        const ref = extractRefTarget(hasFa || hasEn);
+        if (ref && ref !== key && state.dictMap.has(ref)) {
+          const target = resolveEntryWithRefs(ref, depth + 1);
+          if (target && (target.fa || target.en)) return { fa: target.fa || '', en: target.en || '', refFrom: ref };
+        }
+      }
+      return { fa: e.fa || '', en: e.en || '' };
+    }
+
     function lookupSingleWord(rawWord) {
       const clean = rawWord.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
       if (!clean) return null;
-      if (state.dictMap.has(clean)) { const e = state.dictMap.get(clean); return { query: clean, base: null, fa: e.fa || '', en: e.en || '', found: true }; }
+      if (state.dictMap.has(clean)) {
+        const r = resolveEntryWithRefs(clean);
+        const hasContent = !!(r && ((r.fa && r.fa.trim()) || (r.en && r.en.trim())));
+        return { query: clean, base: r?.refFrom || null, fa: r?.fa || '', en: r?.en || '', found: hasContent };
+      }
       for (const b of getBaseCandidates(clean)) {
-        if (state.dictMap.has(b)) { const e = state.dictMap.get(b); return { query: clean, base: b, fa: e.fa || '', en: e.en || '', found: true }; }
+        if (state.dictMap.has(b)) {
+          const r = resolveEntryWithRefs(b);
+          const hasContent = !!(r && ((r.fa && r.fa.trim()) || (r.en && r.en.trim())));
+          return { query: clean, base: b, fa: r?.fa || '', en: r?.en || '', found: hasContent };
+        }
       }
       return { query: clean, base: null, fa: '', en: '', found: false };
     }
 
     function formatMeaningText(res) {
-      if (!res || !res.found) return 'معنی در دیکشنری آفلاین پیدا نشد (قابل ویرایش)';
+      if (!res || !res.found) return 'معنی در دیکشنری آفلاین پیدا نشد';
       if (res.fa && res.fa.trim()) return res.fa;
       if (res.en && res.en.trim()) return `[EN] ${res.en}`;
-      return 'بدون توضیح';
+      return 'معنی ثبت نشده';
     }
+
+    async function fetchOnlineMeaning(wordOrPhrase) {
+      const q = encodeURIComponent(wordOrPhrase);
+      try {
+        const resp = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fa&dt=t&dt=bd&q=${q}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          const parts = [];
+          if (Array.isArray(data[0])) {
+            const mainTr = data[0].map(x => x && x[0]).filter(Boolean).join('');
+            if (mainTr) parts.push(mainTr.trim());
+          }
+          if (Array.isArray(data[1])) {
+            data[1].forEach(group => {
+              if (Array.isArray(group[1])) {
+                group[1].slice(0, 4).forEach(w => { if (w && !parts.includes(w)) parts.push(w); });
+              }
+            });
+          }
+          if (parts.length) return parts.slice(0, 6).join('، ');
+        }
+      } catch {}
+      try {
+        const resp2 = await fetch(`https://api.mymemory.translated.net/get?q=${q}&langpair=en|fa`);
+        if (resp2.ok) {
+          const d2 = await resp2.json();
+          if (d2?.responseData?.translatedText) return d2.responseData.translatedText.trim();
+        }
+      } catch {}
+      return null;
+    }
+
+    el('onlineSearchWordBtn').addEventListener('click', async () => {
+      const w = state.activeWord;
+      if (!w) return;
+      const btn = el('onlineSearchWordBtn');
+      const prevText = btn.textContent;
+      btn.textContent = 'در حال جستجو...';
+      btn.disabled = true;
+      const found = await fetchOnlineMeaning(w);
+      btn.disabled = false;
+      btn.textContent = prevText;
+      if (!found) { showToast('خطا در اتصال یا عدم دریافت معنی'); return; }
+      const existing = state.dictMap.get(w) || {};
+      state.dictMap.set(w, { fa: found, en: existing.en || '' });
+      state.dictKeysDirty = true;
+      el('dictMeaningArea').textContent = found;
+      btn.classList.add('hidden');
+      const file = getCurrentFile();
+      if (file && file.words && file.words[w]) {
+        file.words[w].meaning = found;
+        saveCurrentFileMetaDebounced();
+      }
+      await persistDictMapToChunks();
+      showToast('معنی پیدا و به دیکشنری آفلاین اضافه شد');
+    });
 
     function handleWordOrPhraseSelect(rawText) {
       const cleaned = rawText.trim().replace(/\s+/g, ' ');
@@ -1040,10 +1231,13 @@
         el('dictWordTitle').textContent = res.query;
         if (res.base) { el('dictBaseBadge').textContent = `پایه: ${res.base}`; el('dictBaseBadge').classList.remove('hidden'); }
         else el('dictBaseBadge').classList.add('hidden');
+        if (!res.found) el('onlineSearchWordBtn').classList.remove('hidden');
+        else el('onlineSearchWordBtn').classList.add('hidden');
         el('dictMeaningArea').textContent = meaning;
         autoSaveOrEscalateWord(res.query, meaning);
         updateDictBarStatus(res.query);
       } else {
+        el('onlineSearchWordBtn').classList.add('hidden');
         const phraseKey = words.join(' ').toLowerCase();
         state.activeWord = phraseKey;
         el('dictWordTitle').textContent = phraseKey;
@@ -1204,20 +1398,42 @@
       return pages.length ? pages : [''];
     }
 
+    function getVirtualPageHeight() {
+      return Math.max(320, rc.clientHeight - 20);
+    }
+
+    function recalcVirtualPages() {
+      if (state.pdfDoc || !state.currentFileId) return;
+      const vh = getVirtualPageHeight();
+      state.totalPages = Math.max(1, Math.ceil(rc.scrollHeight / vh));
+      state.currentPage = Math.min(state.totalPages, Math.max(1, Math.floor(rc.scrollTop / vh) + 1));
+      updatePaginationUI();
+    }
+
     function renderDocumentPages(pages, isHtml = false) {
       state.pdfDoc = null; state.totalPages = pages.length;
       const container = el('readerContent'); container.innerHTML = '';
       const frag = document.createDocumentFragment();
+      const useLazy = pages.length > 5;
       pages.forEach((pageContent, idx) => {
         const pageDiv = document.createElement('div');
-        pageDiv.className = 'page-block'; pageDiv.style.transform = `rotate(${state.rotation}deg)`; pageDiv.dataset.page = idx + 1;
+        pageDiv.className = useLazy ? 'page-block lazy-block' : 'page-block';
+        pageDiv.style.transform = `rotate(${state.rotation}deg)`;
+        pageDiv.dataset.page = idx + 1;
         const body = document.createElement('div');
         body.className = isHtml ? 'html-page-body' : 'text-page-body';
         body.innerHTML = isHtml ? pageContent : pageContent.split(/\n{2,}/).map(p => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br/>')}</p>`).join('');
         pageDiv.appendChild(body); frag.appendChild(pageDiv);
       });
       container.appendChild(frag);
-      applyTypographyToReader(); updatePaginationUI(); refreshHighlightsFast(); setupPageObserver();
+      applyTypographyToReader();
+      requestAnimationFrame(() => {
+        recalcVirtualPages();
+        container.querySelectorAll('img').forEach(img => {
+          if (!img.complete) img.addEventListener('load', recalcVirtualPages, { once: true });
+        });
+      });
+      refreshHighlightsFast();
     }
 
     async function renderPDFDocument(arrayBuffer, fileMeta) {
@@ -1285,13 +1501,40 @@
     rc.addEventListener('scroll', () => {
       if (state.isRestoringScroll) return;
       const f = getCurrentFile(); if (!f) return;
+      if (!state.pdfDoc) {
+        const vh = getVirtualPageHeight();
+        const vp = Math.min(state.totalPages, Math.max(1, Math.floor(rc.scrollTop / vh) + 1));
+        if (vp !== state.currentPage) { state.currentPage = vp; updatePaginationUI(); }
+      }
       clearTimeout(scrollSaveTimer);
-      scrollSaveTimer = setTimeout(() => { f.scrollY = rc.scrollTop; f.lastPage = state.currentPage; saveCurrentFileMetaDebounced(); }, 250);
+      scrollSaveTimer = setTimeout(() => {
+        f.scrollY = Math.round(rc.scrollTop);
+        const maxS = Math.max(1, rc.scrollHeight - rc.clientHeight);
+        f.scrollRatio = +(rc.scrollTop / maxS).toFixed(5);
+        f.lastPage = state.currentPage;
+        f.totalPages = state.totalPages;
+        saveCurrentFileMetaDebounced();
+      }, 160);
     }, { passive: true });
 
     function sanitizeHtmlString(rawHtml) {
       const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
       doc.querySelectorAll('script, iframe, object, embed').forEach(s => s.remove());
+      doc.querySelectorAll('style').forEach(st => {
+        st.textContent = st.textContent
+          .replace(/\b(html|body)\s*\{[^}]*\}/gi, '')
+          .replace(/max-width\s*:[^;\}]+;?/gi, 'max-width:100%;');
+      });
+      if (doc.body) {
+        doc.body.querySelectorAll('div, main, article, section, p').forEach(elNode => {
+          if (elNode.style) {
+            elNode.style.marginLeft = '';
+            elNode.style.marginRight = '';
+            if (elNode.style.maxWidth) elNode.style.maxWidth = '100%';
+            if (elNode.style.width && /px$/i.test(elNode.style.width)) elNode.style.width = 'auto';
+          }
+        });
+      }
       return Array.from(doc.querySelectorAll('style')).map(s => s.outerHTML).join('\n') + (doc.body ? doc.body.innerHTML : rawHtml);
     }
 
@@ -1366,12 +1609,27 @@
 
     function restoreScrollOrPage(meta) {
       state.isRestoringScroll = true;
-      requestAnimationFrame(() => {
-        if (meta.scrollY && meta.scrollY > 20) rc.scrollTop = meta.scrollY;
-        else if (meta.lastPage && meta.lastPage > 1) goToPage(meta.lastPage, false);
-        else rc.scrollTop = 0;
-        setTimeout(() => { state.isRestoringScroll = false; }, 300);
-      });
+      const applyTarget = () => {
+        if (!state.pdfDoc) recalcVirtualPages();
+        const maxS = Math.max(0, rc.scrollHeight - rc.clientHeight);
+        if (meta.scrollY && meta.scrollY > 10) {
+          rc.scrollTop = meta.scrollY <= maxS + 40 ? meta.scrollY : Math.round((meta.scrollRatio || 0) * maxS);
+        } else if (meta.scrollRatio && meta.scrollRatio > 0.01) {
+          rc.scrollTop = Math.round(meta.scrollRatio * maxS);
+        } else if (meta.lastPage && meta.lastPage > 1) {
+          goToPage(meta.lastPage, false);
+        } else {
+          rc.scrollTop = 0;
+        }
+        if (!state.pdfDoc) recalcVirtualPages();
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        applyTarget();
+        setTimeout(() => {
+          applyTarget();
+          state.isRestoringScroll = false;
+        }, 260);
+      }));
     }
 
     function openReaderUI(title) {
@@ -1380,6 +1638,9 @@
       el('pageBox').classList.remove('hidden');
       el('readerControlsGroup').classList.remove('hidden');
       el('readerContent').classList.remove('hidden');
+      if (state.currentFileId) {
+        try { localStorage.setItem('lexiread_lastFileId', state.currentFileId); } catch {}
+      }
     }
 
     // Editable Page Number Box
@@ -1392,9 +1653,14 @@
     function goToPage(num, save = true) {
       const target = Math.max(1, Math.min(state.totalPages, Number(num) || 1));
       state.currentPage = target; updatePaginationUI();
-      const pageEl = document.querySelector(`.page-block[data-page="${target}"]`);
-      if (pageEl) pageEl.scrollIntoView({ behavior: 'auto', block: 'start' });
-      if (save) { const f = getCurrentFile(); if (f) { f.lastPage = target; saveCurrentFileMetaDebounced(); } }
+      if (state.pdfDoc) {
+        const pageEl = document.querySelector(`.page-block[data-page="${target}"]`);
+        if (pageEl) pageEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+      } else {
+        const vh = getVirtualPageHeight();
+        rc.scrollTop = (target - 1) * vh;
+      }
+      if (save) flushScrollPosition();
       updateBookmarkUI();
     }
 
@@ -1430,7 +1696,17 @@
           </div>`;
         card.querySelector('.bm-save').onclick = () => { bm.title = card.querySelector('.bm-title').value; bm.note = card.querySelector('.bm-note').value; saveCurrentFileMetaDebounced(); showToast('ذخیره شد'); };
         card.querySelector('.bm-del').onclick = () => { bms.splice(idx, 1); saveCurrentFileMetaDebounced(); updateBookmarkUI(); renderBookmarksModal(); };
-        card.querySelector('.bm-jump').onclick = () => { goToPage(bm.page); el('bookmarksModal').classList.add('hidden'); };
+        card.querySelector('.bm-jump').onclick = () => {
+          if (!state.pdfDoc && typeof bm.scrollY === 'number') {
+            const maxS = Math.max(0, rc.scrollHeight - rc.clientHeight);
+            rc.scrollTop = bm.scrollY <= maxS + 40 ? bm.scrollY : Math.round((bm.scrollRatio || 0) * maxS);
+            recalcVirtualPages();
+            flushScrollPosition();
+          } else {
+            goToPage(bm.page);
+          }
+          el('bookmarksModal').classList.add('hidden');
+        };
         list.appendChild(card);
       });
     }
@@ -1439,12 +1715,18 @@
     el('addCurrentBookmarkBtn').addEventListener('click', () => {
       const file = getCurrentFile(); if (!file) return;
       const bms = normalizeBookmarks(file);
-      if (!bms.some(b => b.page === state.currentPage)) {
-        bms.push({ id: `bm_${Date.now()}`, page: state.currentPage, title: `نشانک صفحه ${state.currentPage}`, note: '' });
-        bms.sort((a, b) => a.page - b.page);
+      const curY = Math.round(rc.scrollTop);
+      const maxS = Math.max(1, rc.scrollHeight - rc.clientHeight);
+      const ratio = +(curY / maxS).toFixed(5);
+      const duplicate = state.pdfDoc
+        ? bms.some(b => b.page === state.currentPage)
+        : bms.some(b => typeof b.scrollY === 'number' ? Math.abs(b.scrollY - curY) < 100 : b.page === state.currentPage);
+      if (!duplicate) {
+        bms.push({ id: `bm_${Date.now()}`, page: state.currentPage, scrollY: curY, scrollRatio: ratio, title: `نشانک صفحه ${state.currentPage}`, note: '' });
+        bms.sort((a, b) => (a.scrollY ?? a.page) - (b.scrollY ?? b.page));
         saveCurrentFileMetaDebounced(); updateBookmarkUI(); renderBookmarksModal();
         showToast(`صفحه ${state.currentPage} اضافه شد`);
-      } else { showToast('این صفحه قبلاً بوک‌مارک شده است'); }
+      } else { showToast('این موقعیت قبلاً بوک‌مارک شده است'); }
     });
 
     el('rotateBtn').addEventListener('click', async () => {
@@ -1799,7 +2081,228 @@
         for (const [k, v] of ch.data) state.dictMap.set(k, v);
         await yieldUI();
       }
+      state.dictKeysDirty = true;
+
+      try {
+        const lastId = localStorage.getItem('lexiread_lastFileId');
+        if (lastId && state.filesMeta[lastId]) {
+          await openSavedFile(lastId);
+        }
+      } catch {}
     })();
+
+    // =========================================================================
+    // Zero-Lag Dictionary Browser (Paginated 50/page + Cached Key Array)
+    // =========================================================================
+    const dbBrowser = {
+      keys: [],
+      filtered: [],
+      page: 1,
+      perPage: 50,
+      timer: null
+    };
+
+    (function initLetterDropdown() {
+      const sel = el('dbLetterSelect');
+      for (let c = 65; c <= 90; c++) {
+        const ch = String.fromCharCode(c);
+        const opt = document.createElement('option');
+        opt.value = ch.toLowerCase(); opt.textContent = ch;
+        sel.appendChild(opt);
+      }
+    })();
+
+    function getLibraryWordSet() {
+      const set = new Set();
+      Object.values(state.filesMeta).forEach(f => {
+        if (f.words) Object.keys(f.words).forEach(w => set.add(w));
+      });
+      return set;
+    }
+
+    function ensureDictKeysCache() {
+      if (!state.dictKeysDirty && dbBrowser.keys.length === state.dictMap.size) return;
+      dbBrowser.keys = Array.from(state.dictMap.keys());
+      state.dictKeysDirty = false;
+    }
+
+    function applyDictBrowserFilters() {
+      ensureDictKeysCache();
+      const q = el('dbSearchInput').value.trim().toLowerCase();
+      const mode = el('dbSearchMode').value;
+      const filter = el('dbFilterSelect').value;
+      const letter = el('dbLetterSelect').value;
+      const sort = el('dbSortSelect').value;
+      const libSet = filter === 'library' ? getLibraryWordSet() : null;
+
+      const res = [];
+      for (let i = 0; i < dbBrowser.keys.length; i++) {
+        const k = dbBrowser.keys[i];
+        if (letter && !k.startsWith(letter)) continue;
+        const entry = state.dictMap.get(k);
+        const fa = (entry?.fa || '').trim();
+        const en = (entry?.en || '').trim();
+
+        if (filter === 'fa' && !fa) continue;
+        if (filter === 'empty' && (fa || en)) continue;
+        if (filter === 'ref' && !extractRefTarget(fa || en)) continue;
+        if (filter === 'library' && !libSet.has(k)) continue;
+
+        if (q) {
+          if (mode === 'prefix' && !k.startsWith(q)) continue;
+          if (mode === 'contains' && !k.includes(q)) continue;
+          if (mode === 'meaning' && !fa.toLowerCase().includes(q) && !en.toLowerCase().includes(q)) continue;
+        }
+        res.push(k);
+      }
+
+      if (sort === 'az') res.sort();
+      else if (sort === 'za') res.sort().reverse();
+      else if (sort === 'len_asc') res.sort((a, b) => a.length - b.length || a.localeCompare(b));
+      else if (sort === 'meanings_desc') {
+        res.sort((a, b) => {
+          const ea = state.dictMap.get(a), eb = state.dictMap.get(b);
+          const la = (ea?.fa || '').split(/[،,;]/).length;
+          const lb = (eb?.fa || '').split(/[،,;]/).length;
+          return lb - la;
+        });
+      }
+
+      dbBrowser.filtered = res;
+      dbBrowser.page = 1;
+      el('dbTotalCount').textContent = state.dictMap.size.toLocaleString('fa-IR');
+      renderDictBrowserPage();
+    }
+
+    function renderDictBrowserPage() {
+      const list = el('dbResultsList');
+      list.innerHTML = '';
+      const total = dbBrowser.filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / dbBrowser.perPage));
+      dbBrowser.page = Math.max(1, Math.min(totalPages, dbBrowser.page));
+
+      el('dbMatchStats').textContent = `${total.toLocaleString('fa-IR')} مورد`;
+      el('dbPageInfo').textContent = `${dbBrowser.page} / ${totalPages}`;
+
+      if (!total) {
+        list.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-secondary);">موردی پیدا نشد.</div>';
+        return;
+      }
+
+      const start = (dbBrowser.page - 1) * dbBrowser.perPage;
+      const slice = dbBrowser.filtered.slice(start, start + dbBrowser.perPage);
+      const frag = document.createDocumentFragment();
+
+      slice.forEach(k => {
+        const e = state.dictMap.get(k) || {};
+        const fa = (e.fa || '').trim();
+        const en = (e.en || '').trim();
+        const ref = extractRefTarget(fa || en);
+        const card = document.createElement('div');
+        card.className = 'box-card';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <strong class="reader-ltr" style="font-size:13px; color:var(--accent);">${escapeHtml(k)}</strong>
+              ${ref ? `<span class="badge-sm" style="border:1px solid var(--border-color);">ارجاع: ${escapeHtml(ref)}</span>` : ''}
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button class="db-speak" style="padding:2px 6px; font-size:11px;" title="تلفظ">🔊</button>
+              <button class="db-copy" style="padding:2px 6px; font-size:11px;" title="کپی">📋</button>
+              ${(!fa && !en) || ref ? '<button class="db-online btn-primary" style="padding:2px 6px; font-size:11px;" title="جستجوی آنلاین">🌐</button>' : ''}
+              <button class="db-edit" style="padding:2px 6px; font-size:11px;">✏️</button>
+              <button class="db-del" style="padding:2px 6px; font-size:11px; color:#ef4444;">🗑️</button>
+            </div>
+          </div>
+          <div class="db-meaning-txt" style="font-size:12px; color:var(--text-primary); line-height:1.5;">
+            ${fa ? escapeHtml(fa) : (en ? `<span style="color:var(--text-secondary);">[EN] ${escapeHtml(en)}</span>` : '<span style="color:#ef4444;">بدون معنی</span>')}
+          </div>`;
+
+        card.querySelector('.db-speak').onclick = () => speakText(k);
+        card.querySelector('.db-copy').onclick = () => {
+          navigator.clipboard?.writeText(`${k}: ${fa || en}`).catch(() => {});
+          showToast('کپی شد');
+        };
+        const onlineBtn = card.querySelector('.db-online');
+        if (onlineBtn) {
+          onlineBtn.onclick = async () => {
+            onlineBtn.textContent = '...';
+            const found = await fetchOnlineMeaning(k);
+            if (found) {
+              state.dictMap.set(k, { fa: found, en });
+              card.querySelector('.db-meaning-txt').textContent = found;
+              onlineBtn.remove();
+              await persistDictMapToChunks();
+              showToast('آپدیت شد');
+            } else {
+              onlineBtn.textContent = '🌐';
+              showToast('یافت نشد');
+            }
+          };
+        }
+        card.querySelector('.db-edit').onclick = () => openDbEditModal(k, fa, en);
+        card.querySelector('.db-del').onclick = () => {
+          state.dictMap.delete(k);
+          state.dictKeysDirty = true;
+          card.remove();
+          persistDictMapToChunks();
+          showToast('حذف شد');
+        };
+        frag.appendChild(card);
+      });
+
+      list.appendChild(frag);
+      list.scrollTop = 0;
+    }
+
+    el('menuDictBrowserBtn').addEventListener('click', () => {
+      closeMenu();
+      el('dictBrowserModal').classList.remove('hidden');
+      applyDictBrowserFilters();
+    });
+    el('closeDictBrowserBtn').addEventListener('click', () => el('dictBrowserModal').classList.add('hidden'));
+    el('dbSearchInput').addEventListener('input', () => {
+      clearTimeout(dbBrowser.timer);
+      dbBrowser.timer = setTimeout(applyDictBrowserFilters, 150);
+    });
+    ['dbSearchMode', 'dbFilterSelect', 'dbLetterSelect', 'dbSortSelect'].forEach(id => {
+      el(id).addEventListener('change', applyDictBrowserFilters);
+    });
+    el('dbPrevPageBtn').addEventListener('click', () => { if (dbBrowser.page > 1) { dbBrowser.page--; renderDictBrowserPage(); } });
+    el('dbNextPageBtn').addEventListener('click', () => { dbBrowser.page++; renderDictBrowserPage(); });
+    el('dbRandomBtn').addEventListener('click', () => {
+      ensureDictKeysCache();
+      if (!dbBrowser.keys.length) return;
+      const rk = dbBrowser.keys[Math.floor(Math.random() * dbBrowser.keys.length)];
+      el('dbSearchInput').value = rk;
+      el('dbSearchMode').value = 'prefix';
+      el('dbFilterSelect').value = 'all';
+      el('dbLetterSelect').value = '';
+      applyDictBrowserFilters();
+    });
+    function openDbEditModal(word = '', fa = '', en = '') {
+      el('dbEditModalTitle').textContent = word ? `ویرایش «${word}»` : 'افزودن لغت جدید';
+      el('dbEditWordInput').value = word;
+      el('dbEditWordInput').disabled = !!word;
+      el('dbEditFaInput').value = fa;
+      el('dbEditEnInput').value = en;
+      el('dbEditModal').classList.remove('hidden');
+    }
+    el('closeDbEditModalBtn').addEventListener('click', () => el('dbEditModal').classList.add('hidden'));
+    el('saveDbEditModalBtn').addEventListener('click', async () => {
+      const k = el('dbEditWordInput').value.trim().toLowerCase();
+      if (!k) { showToast('کلمه را وارد کنید'); return; }
+      const fa = el('dbEditFaInput').value.trim();
+      const en = el('dbEditEnInput').value.trim();
+      state.dictMap.set(k, { fa, en });
+      state.dictKeysDirty = true;
+      el('dbEditModal').classList.add('hidden');
+      await persistDictMapToChunks();
+      el('dbSearchInput').value = k;
+      applyDictBrowserFilters();
+      showToast('در دیکشنری ذخیره شد');
+    });
+    el('dbNewWordBtn').addEventListener('click', () => openDbEditModal('', '', ''));
   </script>
   <script>
     if ('serviceWorker' in navigator) {

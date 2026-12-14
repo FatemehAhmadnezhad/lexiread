@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexiread-v4';
+const CACHE_NAME = 'lexiread-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
